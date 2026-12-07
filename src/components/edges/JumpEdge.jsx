@@ -177,7 +177,7 @@ export default function JumpEdge({
             cx={pt.x}
             cy={pt.y}
             r={JUMP_RADIUS + 2}
-            fill="#f4f4f5"
+            fill="#F5F2EB"
             stroke="none"
           />
           {/* Busur jump */}

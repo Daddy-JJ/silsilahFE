@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <!-- Split-crown compass ring with cardinal points -->
+  <path d="M 108 38 A 92 92 0 1 0 148 38" stroke="#171D22" stroke-width="14" stroke-linecap="butt" />
+  <!-- Top compass pointer -->
+  <polygon points="128,12 139,46 128,40 117,46" fill="#171D22" />
+  <!-- Left & Right compass tips -->
+  <polygon points="10,128 38,117 38,139" fill="#171D22" />
+  <polygon points="246,128 218,117 218,139" fill="#171D22" />
+  <!-- Three-tier notched geometric genealogical pine & trunk matching master plate -->
+  <path
+    d="M 128 52 L 160 112 L 143 112 L 172 148 L 146 148 L 184 184 L 72 184 L 110 148 L 84 148 L 113 112 L 96 112 Z"
+    stroke="#B95629"
+    stroke-width="12"
+    stroke-linejoin="miter"
+    fill="none"
+  />
+  <line x1="128" y1="98" x2="128" y2="234" stroke="#B95629" stroke-width="14" stroke-linecap="round" />
+</svg>

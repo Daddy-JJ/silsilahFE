@@ -1,7 +1,7 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import Cropper from 'react-easy-crop';
 import { getCroppedImg } from '../utils/cropUtils';
-import { X, Check, Loader2, AlertCircle } from 'lucide-react';
+import { X, Check, ZoomIn, AlertCircle } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 export default function ImageCropperModal({ isOpen, imageSrc, onClose, onCropComplete }) {
@@ -13,42 +13,30 @@ export default function ImageCropperModal({ isOpen, imageSrc, onClose, onCropCom
 
   useBodyScrollLock(isOpen);
 
-  // Isolasi tombol Escape agar tidak mematikan modal induk (EditMemberModal)
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        e.preventDefault();
-        if (!isProcessing && onClose) {
-          onClose();
-        }
+        onClose();
       }
     };
-    // Menggunakan capture phase (true) agar dieksekusi sebelum listener global pada App.jsx
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, onClose, isProcessing]);
-
-  // PENTING: useCallback harus SELALU dipanggil sebelum early return
-  // agar urutan pemanggilan hooks konsisten di setiap render (Rules of Hooks)
-  const handleCropComplete = useCallback((croppedArea, cap) => {
-    setCroppedAreaPixels(cap);
-  }, []);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
+  }, [isOpen, onClose]);
 
   if (!isOpen || !imageSrc) return null;
 
-  const showCroppedImage = async () => {
+  const onCropAreaComplete = (_, areaPixels) => {
+    setCroppedAreaPixels(areaPixels);
+  };
+
+  const handleConfirm = async () => {
+    if (!croppedAreaPixels) return;
+    setIsProcessing(true);
     setErrorMsg('');
     try {
-      setIsProcessing(true);
-      const croppedImageBlobUrl = await getCroppedImg(
-        imageSrc,
-        croppedAreaPixels,
-        0
-      );
-      
-      // Kirim URL blob hasil crop ke parent
+      const croppedImageBlobUrl = await getCroppedImg(imageSrc, croppedAreaPixels, 0);
       onCropComplete(croppedImageBlobUrl);
     } catch (e) {
       setErrorMsg(e?.message || 'Gagal memproses dan memotong gambar. Silakan coba kembali.');
@@ -59,84 +47,82 @@ export default function ImageCropperModal({ isOpen, imageSrc, onClose, onCropCom
 
   return (
     <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#171D22]/70 p-4"
+      onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="cropper-modal-title"
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 select-none"
+      aria-label="Sesuaikan Foto Profil"
     >
-      <div className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden flex flex-col h-[500px]">
-        {/* Header */}
-        <div className="px-4 py-3 border-b flex items-center justify-between bg-zinc-50">
-          <h3 id="cropper-modal-title" className="font-bold text-sm uppercase tracking-wide">
-            Posisikan Wajah
+      <div
+        className="w-full max-w-md overflow-hidden rounded-[6px] border-[1.5px] border-[#171D22] bg-[#FCFBF7] shadow-[0_24px_48px_-16px_rgba(23,29,34,0.35)] animate-modal-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b-[1.25px] border-[#171D22] bg-[#F5F2EB] px-5 py-3.5">
+          <h3 className="font-display text-sm font-bold text-[#171D22]">
+            Sesuaikan Potongan Foto (1:1)
           </h3>
           <button
             type="button"
             onClick={onClose}
-            disabled={isProcessing}
-            aria-label="Tutup pemotong foto"
-            className="p-1 text-zinc-400 hover:text-black transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#171D22]/20 bg-[#FCFBF7] text-[#171D22] hover:bg-[#EDE8DC] cursor-pointer"
+            aria-label="Tutup editor foto"
           >
-            <X className="w-5 h-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Cropper Area */}
-        <div className="relative flex-1 bg-zinc-900 w-full h-full">
+        <div className="relative h-72 w-full bg-[#171D22]">
           <Cropper
             image={imageSrc}
             crop={crop}
             zoom={zoom}
-            aspect={1} // 1:1 aspect ratio for avatars
+            aspect={1}
             cropShape="round"
             showGrid={false}
             onCropChange={setCrop}
-            onCropComplete={handleCropComplete}
+            onCropComplete={onCropAreaComplete}
             onZoomChange={setZoom}
           />
         </div>
 
-        {/* Controls */}
-        <div className="p-4 bg-white flex flex-col gap-3">
+        <div className="space-y-4 p-5">
           {errorMsg && (
-            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
+            <div className="flex items-start gap-2 rounded-[5px] border border-[#BE123C]/40 bg-[#FFF1F2] p-2.5 text-xs text-[#9F1239]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C]" />
+              <span className="font-body">{errorMsg}</span>
             </div>
           )}
-          <div className="flex items-center gap-4">
-            <span className="text-xs font-mono text-zinc-500">ZOOM</span>
+
+          <div className="flex items-center gap-3">
+            <ZoomIn className="h-4 w-4 shrink-0 text-[#4A5259]" />
             <input
               type="range"
-              value={zoom}
               min={1}
               max={3}
-              step={0.1}
-              aria-labelledby="Zoom"
-              onChange={(e) => setZoom(e.target.value)}
-              className="w-full accent-zinc-900"
+              step={0.05}
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="w-full accent-[#B95629]"
+              aria-label="Zoom foto"
             />
           </div>
-          
+
           <div className="flex justify-end gap-2">
             <button
+              type="button"
               onClick={onClose}
-              disabled={isProcessing}
-              className="px-4 py-2 text-xs font-bold uppercase border border-zinc-300 rounded hover:bg-zinc-100 transition-colors"
+              className="font-display rounded-[5px] border border-[#171D22]/25 bg-[#F5F2EB] px-4 py-2 text-xs font-bold text-[#171D22] hover:bg-[#EDE8DC] cursor-pointer"
             >
               Batal
             </button>
             <button
-              onClick={showCroppedImage}
+              type="button"
               disabled={isProcessing}
-              className="px-4 py-2 flex items-center gap-2 text-xs font-bold uppercase bg-zinc-900 text-[#f7e043] rounded hover:bg-black transition-colors"
+              onClick={handleConfirm}
+              className="font-display inline-flex items-center gap-1.5 rounded-[5px] bg-[#B95629] px-4 py-2 text-xs font-bold text-[#FCFBF7] transition hover:bg-[#9E4720] disabled:opacity-50 cursor-pointer"
             >
-              {isProcessing ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Check className="w-4 h-4" />
-              )}
-              <span>Terapkan</span>
+              <Check className="h-3.5 w-3.5" />
+              <span>{isProcessing ? 'Memproses...' : 'Terapkan Foto'}</span>
             </button>
           </div>
         </div>

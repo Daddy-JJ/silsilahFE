@@ -1,9 +1,12 @@
+const isLocalBrowser =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
 const BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  (typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ? '/api/v1'
-    : 'https://api.silsilahkeluarga.id/api/v1');
+  import.meta.env.DEV && isLocalBrowser
+    ? import.meta.env.VITE_LOCAL_API_URL || '/api/v1'
+    : import.meta.env.VITE_API_BASE_URL ||
+      (isLocalBrowser ? '/api/v1' : 'https://api.silsilahkeluarga.id/api/v1');
 
 function getToken() {
   return localStorage.getItem('silsilah_token');
@@ -188,8 +191,14 @@ export const api = {
   payments: {
     getPlans: () => fetchWithAuth('/payments/plans'),
     inquiry: (data) => fetchWithAuth('/payments/inquiry', { method: 'POST', body: data }),
+    getMyTransactions: () => fetchWithAuth('/payments/my-transactions'),
     getTransactionStatus: (merchantOrderId) =>
       fetchWithAuth(`/payments/transactions/${merchantOrderId}`),
+    simulatePayment: (merchantOrderId, resultCode = '00') =>
+      fetchWithAuth(`/payments/transactions/${merchantOrderId}/simulate`, {
+        method: 'POST',
+        body: { resultCode },
+      }),
   },
   feedback: {
     send: (data) => fetchWithAuth('/feedback', { method: 'POST', body: data }),

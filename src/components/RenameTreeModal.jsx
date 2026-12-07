@@ -10,22 +10,29 @@ export default function RenameTreeModal({ isOpen, onClose, currentTree, onRename
   useBodyScrollLock(isOpen);
 
   useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
     if (currentTree?.nama_silsilah) {
       setNamaSilsilah(currentTree.nama_silsilah);
     }
     setErrorMsg('');
   }, [currentTree, isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !currentTree) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!namaSilsilah.trim()) {
-      setErrorMsg('Nama semesta pohon silsilah wajib diisi.');
+      setErrorMsg('Nama pohon silsilah wajib diisi.');
       return;
     }
-
-    if (namaSilsilah.trim() === currentTree?.nama_silsilah) {
+    if (namaSilsilah.trim() === currentTree.nama_silsilah) {
       onClose();
       return;
     }
@@ -39,7 +46,7 @@ export default function RenameTreeModal({ isOpen, onClose, currentTree, onRename
       });
       onClose();
     } catch (err) {
-      setErrorMsg(err.message || 'Gagal mengubah nama semesta');
+      setErrorMsg(err.message || 'Gagal mengubah nama pohon silsilah.');
     } finally {
       setLoading(false);
     }
@@ -47,58 +54,46 @@ export default function RenameTreeModal({ isOpen, onClose, currentTree, onRename
 
   return (
     <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[1px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="rename-tree-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200 select-none cursor-pointer"
+      aria-label="Ubah Nama Pohon Silsilah"
     >
       <div
+        className="w-full max-w-md overflow-hidden rounded-[10px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] shadow-[0_24px_48px_-16px_rgba(15,23,42,0.22)] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden border border-zinc-200 cursor-default"
       >
-        <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-xs bg-[#f7e043] text-black font-mono font-bold text-xs flex items-center justify-center shadow-2xs border border-yellow-400">
-              <Edit3 className="w-3.5 h-3.5" />
-            </div>
-            <div>
-              <h3 id="rename-tree-title" className="font-extrabold text-zinc-900 text-sm tracking-tight uppercase">
-                Ubah Nama Semesta Silsilah
-              </h3>
-              <div className="text-[10px] text-zinc-600 font-mono uppercase tracking-wider font-semibold">
-                RENAME TREE UNIVERSE
-              </div>
-            </div>
+        <div className="flex items-center justify-between border-b border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-accent,#0369A1)]">
+              <Edit3 className="h-4 w-4" />
+            </span>
+            <h2 className="font-display text-sm font-bold text-[var(--ws-ink,#1E293B)]">
+              Ubah Nama Pohon Silsilah
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup form ubah nama semesta"
-            className="p-1.5 rounded text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/60 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] transition hover:bg-[var(--ws-surface-muted,#F1F5F9)] cursor-pointer"
+            aria-label="Tutup dialog"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-5">
           {errorMsg && (
-            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span className="font-medium">{errorMsg}</span>
+            <div className="flex items-start gap-2 rounded-[6px] border border-[#FDA4AF] bg-[#FFF1F2] p-3 text-xs text-[#9F1239]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C]" />
+              <span className="font-body">{errorMsg}</span>
             </div>
           )}
 
           <div>
-            <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-              Nama Semesta Saat Ini
-            </label>
-            <div className="px-3 py-2 bg-zinc-100 border border-zinc-200 rounded text-xs font-mono text-zinc-500 mb-3 truncate">
-              {currentTree?.nama_silsilah || '-'}
-            </div>
-
-            <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-              Nama Silsilah Baru <span className="text-rose-500">*</span>
+            <label className="font-display mb-1 block text-xs font-bold uppercase tracking-[0.04em] text-[var(--ws-ink-muted,#64748B)]">
+              Nama Baru Pohon Keluarga *
             </label>
             <input
               type="text"
@@ -106,30 +101,24 @@ export default function RenameTreeModal({ isOpen, onClose, currentTree, onRename
               autoFocus
               value={namaSilsilah}
               onChange={(e) => setNamaSilsilah(e.target.value)}
-              placeholder="Masukkan nama semesta baru..."
-              maxLength={100}
-              autoComplete="off"
-              className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 outline-none transition-colors"
+              className="font-body w-full rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[var(--ws-ink,#1E293B)] focus:border-[var(--ws-accent,#0369A1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ws-focus-ring,#0284C7)]"
             />
-            <span className="text-[10px] font-mono text-zinc-400 mt-1 block">
-              Hanya dapat diubah oleh pemilik atau Admin Utama semesta ini.
-            </span>
           </div>
 
-          <div className="pt-4 border-t border-zinc-100 flex items-center justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-mono font-bold uppercase text-zinc-600 hover:bg-zinc-100 rounded transition-colors"
+              className="font-display rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] px-4 py-2.5 text-xs font-bold text-[var(--ws-ink,#1E293B)] hover:bg-[var(--ws-surface-hover,#F8FAFC)] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              disabled={loading || !namaSilsilah.trim()}
-              className="px-5 py-2 text-xs font-mono font-bold uppercase tracking-wider bg-zinc-900 hover:bg-black disabled:bg-zinc-400 text-white rounded shadow-xs transition-colors flex items-center gap-1.5"
+              disabled={loading}
+              className="font-display rounded-[6px] bg-[var(--ws-accent,#0369A1)] px-5 py-2.5 text-xs font-bold text-[#FFFFFF] transition hover:bg-[var(--ws-accent-hover,#075985)] disabled:opacity-50 cursor-pointer shadow-xs"
             >
-              {loading ? 'Menyimpan...' : 'Simpan Perubahan'}
+              {loading ? 'Menyimpan...' : 'Simpan Nama'}
             </button>
           </div>
         </form>

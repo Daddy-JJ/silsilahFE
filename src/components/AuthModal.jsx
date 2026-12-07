@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AlertCircle, CheckCircle2, X, ArrowLeft, Mail } from 'lucide-react';
 import { api } from '../services/api';
-import logoApp from '../assets/logo-nexus.svg';
+import logoApp from '../assets/logo-silsilah.svg';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 export default function AuthModal({
@@ -25,7 +25,14 @@ export default function AuthModal({
   const googleBtnRef = useRef(null);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
-  // Sinkronkan tab Masuk vs Daftar saat modal dibuka dari Landing Page / Link Undangan
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   useEffect(() => {
     if (isOpen) {
       setIsRegister(initialRegister);
@@ -33,18 +40,13 @@ export default function AuthModal({
       setForgotSuccess(false);
       if (initialEmail) {
         setEmail(initialEmail);
-      } else {
-        setEmail('');
       }
-      setPassword('');
-      setNamaLengkap('');
       setErrorMsg('');
     }
   }, [isOpen, initialRegister, initialEmail]);
 
-  // Inisialisasi Google Identity Services Button
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isForgotPassword) return;
 
     const initGoogle = () => {
       if (window.google?.accounts?.id && googleClientId && googleBtnRef.current) {
@@ -73,27 +75,26 @@ export default function AuthModal({
             width: 336,
             text: isRegister ? 'signup_with' : 'signin_with',
             shape: 'rectangular',
-            logo_alignment: 'left',
+            locale: 'id',
           });
         } catch (err) {
-          console.warn('Gagal memuat Google Sign-In button:', err);
+          console.error('Google Sign-In Init error:', err);
         }
       }
     };
 
-    // Coba inisialisasi langsung atau tunggu SDK dimuat
     if (window.google?.accounts?.id) {
       initGoogle();
     } else {
       const timer = setInterval(() => {
         if (window.google?.accounts?.id) {
-          initGoogle();
           clearInterval(timer);
+          initGoogle();
         }
       }, 300);
       return () => clearInterval(timer);
     }
-  }, [isOpen, isRegister, googleClientId]);
+  }, [isOpen, isRegister, isForgotPassword, googleClientId, onLoginSuccess]);
 
   if (!isOpen) return null;
 
@@ -116,7 +117,7 @@ export default function AuthModal({
         });
       }
     } catch (err) {
-      setErrorMsg(err.message || 'Otentikasi gagal. Silakan periksa kembali data Anda.');
+      setErrorMsg(err.message || 'Autentikasi gagal. Periksa email dan kata sandi Anda.');
     } finally {
       setLoading(false);
     }
@@ -125,11 +126,12 @@ export default function AuthModal({
   const handleForgotSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim()) {
-      setErrorMsg('Harap masukkan alamat email Anda.');
+      setErrorMsg('Harap masukkan alamat email akun Anda.');
       return;
     }
     setLoading(true);
     setErrorMsg('');
+
     try {
       await api.auth.forgotPassword(email.trim());
       setForgotSuccess(true);
@@ -142,316 +144,261 @@ export default function AuthModal({
 
   return (
     <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#171D22]/55 p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-in fade-in duration-200 select-none cursor-pointer"
+      aria-label="Masuk atau Daftar Akun Silsilah Keluarga Indonesia"
     >
       <div
+        className="relative w-full max-w-md overflow-hidden rounded-[6px] border-[1.5px] border-[#171D22] bg-[#FCFBF7] p-6 sm:p-7 shadow-[0_24px_48px_-16px_rgba(23,29,34,0.3)] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden border border-zinc-200 cursor-default"
       >
-        {/* Header Modal */}
-        <div className="relative p-6 text-center bg-zinc-50 border-b border-zinc-100">
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Tutup modal autentikasi"
-              className="absolute right-3 top-3 p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-200/70 transition-colors"
-              title="Tutup"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#171D22]/20 bg-[#F5F2EB] text-[#171D22] transition hover:bg-[#EDE8DC] cursor-pointer"
+          aria-label="Tutup dialog"
+        >
+          <X className="h-4 w-4" />
+        </button>
 
-          {isForgotPassword ? (
-            <div>
+        {/* Header Logo & Title */}
+        <div className="mb-6 flex flex-col items-center text-center">
+          <img
+            src={logoApp}
+            alt="Logo Silsilah Keluarga Indonesia"
+            className="mb-3 h-12 w-12 object-contain"
+          />
+          <h2 className="font-display text-xl font-bold text-[#171D22]">
+            {isForgotPassword
+              ? 'Lupa Kata Sandi'
+              : isRegister
+              ? 'Buat Akun Keluarga Baru'
+              : 'Masuk ke Ruang Silsilah'}
+          </h2>
+          <p className="font-body mt-1 text-xs leading-relaxed text-[#4A5259]">
+            {isForgotPassword
+              ? 'Kami akan mengirimkan tautan pengaturan ulang ke email akun Anda.'
+              : isRegister
+              ? 'Mulai catat silsilah keluarga secara privat. Gratis selamanya hingga 30 anggota.'
+              : 'Kelola bagan keluarga, undangan kerabat, dan arsip siap cetak.'}
+          </p>
+        </div>
+
+        {/* Invite Notice Banner if email pre-filled */}
+        {initialEmail && !isForgotPassword && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-[5px] border border-[#15803D]/35 bg-[#F2FBF5] p-3 text-xs text-[#171D22]">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
+            <p className="font-body m-0 leading-relaxed">
+              Undangan terdeteksi untuk <strong>{initialEmail}</strong>. Silakan {isRegister ? 'daftar' : 'masuk'} menggunakan alamat email tersebut agar akses terbuka otomatis.
+            </p>
+          </div>
+        )}
+
+        {/* Error Box */}
+        {errorMsg && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-[5px] border border-[#BE123C]/40 bg-[#FFF1F2] p-3 text-xs text-[#9F1239]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C]" />
+            <span className="font-body leading-relaxed">{errorMsg}</span>
+          </div>
+        )}
+
+        {isForgotPassword ? (
+          forgotSuccess ? (
+            <div className="space-y-4 py-2 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#15803D]/30 bg-[#F2FBF5] text-[#15803D]">
+                <Mail className="h-5 w-5" />
+              </div>
+              <div className="space-y-1.5">
+                <p className="font-display text-sm font-bold text-[#171D22]">
+                  Tautan Pemulihan Terkirim
+                </p>
+                <p className="font-body text-xs leading-relaxed text-[#4A5259]">
+                  Jika email <strong>{email}</strong> terdaftar, tautan reset telah dikirimkan. Periksa kotak masuk atau folder Spam Anda.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   setIsForgotPassword(false);
                   setForgotSuccess(false);
+                }}
+                className="font-display inline-flex w-full items-center justify-center gap-2 rounded-[5px] border-[1.5px] border-[#171D22] bg-[#F5F2EB] py-2.5 text-xs font-bold text-[#171D22] hover:bg-[#EDE8DC] cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Kembali ke Halaman Masuk</span>
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleForgotSubmit} className="space-y-4">
+              <div>
+                <label className="font-display mb-1.5 block text-xs font-bold uppercase tracking-[0.04em] text-[#4A5259]">
+                  Alamat Email Akun
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@contoh.id"
+                  className="font-body w-full rounded-[5px] border border-[#171D22]/30 bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#171D22] placeholder:text-[#6C747B] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="font-display w-full rounded-[5px] bg-[#B95629] py-2.5 text-sm font-semibold text-[#FCFBF7] transition hover:bg-[#9E4720] disabled:opacity-60 cursor-pointer"
+              >
+                {loading ? 'Mengirim Tautan...' : 'Kirim Tautan Reset Sandi'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsForgotPassword(false);
                   setErrorMsg('');
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-zinc-500 hover:text-zinc-900 transition-colors mb-3"
+                className="font-display flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-[#4A5259] hover:text-[#171D22] cursor-pointer"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Kembali ke Masuk</span>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Kembali masuk</span>
               </button>
-              <div className="w-10 h-10 mx-auto rounded-xs bg-[#f7e043] text-black border border-yellow-400 font-mono font-black text-base flex items-center justify-center shadow-xs mb-2">
-                <Mail className="w-5 h-5" />
-              </div>
-              <h2 className="text-base font-black text-zinc-900 tracking-tight uppercase">
-                Lupa Kata Sandi
-              </h2>
-              <p className="text-[11px] font-mono text-zinc-500 mt-1">
-                Kirim tautan pemulihan ke email terdaftar Anda
-              </p>
-            </div>
-          ) : (
-            <div>
-              <img
-                src={logoApp}
-                alt="Logo Silsilah"
-                className="w-12 h-12 mx-auto object-contain rounded-lg shadow-xs mb-3"
-              />
-              <h2 id="auth-modal-title" className="text-lg font-black text-zinc-900 tracking-tight uppercase">
-                Silsilah Keluarga
-              </h2>
-              <p className="text-[11px] font-mono text-zinc-500 mt-0.5 uppercase tracking-wider">
-                Collaborative Tree Platform
-              </p>
-
-              {/* Segmented Tab */}
-              <div className="flex bg-zinc-200 p-0.5 rounded mt-5 border border-zinc-300">
+            </form>
+          )
+        ) : (
+          <div className="space-y-4">
+            {/* Google Login Slot */}
+            <div className="flex flex-col items-center">
+              {googleClientId ? (
+                <div ref={googleBtnRef} className="flex min-h-[42px] w-full justify-center" />
+              ) : (
                 <button
                   type="button"
                   onClick={() => {
-                    setIsRegister(false);
-                    setErrorMsg('');
+                    const isLocal =
+                      typeof window !== 'undefined' &&
+                      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+                    setErrorMsg(
+                      isLocal
+                        ? 'Untuk mengaktifkan tombol Google, daftarkan Client ID di Google Cloud Console dan masukkan ke file .env (VITE_GOOGLE_CLIENT_ID).'
+                        : 'Masuk dengan Google sedang dinonaktifkan sementara. Silakan gunakan form Email & Kata Sandi di bawah.'
+                    );
                   }}
-                  className={`flex-1 py-1 text-xs font-mono font-bold uppercase transition-all rounded-xs ${
-                    !isRegister ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
+                  className="font-display flex w-full items-center justify-center gap-2 rounded-[5px] border border-[#171D22]/30 bg-[#FFFFFF] py-2.5 text-xs font-semibold text-[#171D22] transition hover:bg-[#F5F2EB] cursor-pointer"
                 >
-                  Masuk
+                  <span>Lanjutkan dengan Google</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsRegister(true);
-                    setErrorMsg('');
-                  }}
-                  className={`flex-1 py-1 text-xs font-mono font-bold uppercase transition-all rounded-xs ${
-                    isRegister ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  Daftar
-                </button>
-              </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* Body Modal */}
-        <div className="p-6 space-y-4">
-          {initialEmail && !isForgotPassword && (
-            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded text-xs flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <span className="leading-relaxed">
-                Anda diundang ke semesta silsilah keluarga! Silakan lengkapi pendaftaran akun untuk otomatis bergabung.
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-[#171D22]/20" />
+              <span className="font-display mx-3 shrink-0 text-[10px] font-bold uppercase tracking-[0.08em] text-[#6C747B]">
+                Atau dengan Email
               </span>
+              <div className="flex-grow border-t border-[#171D22]/20" />
             </div>
-          )}
 
-          {errorMsg && (
-            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <span className="font-medium block leading-tight">{errorMsg}</span>
-                {!isRegister && !isForgotPassword && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsForgotPassword(true);
-                      setErrorMsg('');
-                    }}
-                    className="text-[11px] font-mono font-bold text-rose-900 underline hover:text-rose-700 block text-left"
-                  >
-                    Lupa kata sandi Anda? Reset di sini.
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* VIEW 1: TAMPILAN LUPA KATA SANDI */}
-          {isForgotPassword ? (
-            forgotSuccess ? (
-              <div className="space-y-4 py-2">
-                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-900 text-xs space-y-2">
-                  <div className="flex items-center gap-2 font-bold text-emerald-800">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Tautan Pemulihan Terkirim!</span>
-                  </div>
-                  <p className="leading-relaxed text-zinc-700">
-                    Kami telah mengirimkan tautan untuk mengatur ulang kata sandi ke alamat:
-                  </p>
-                  <div className="p-2 bg-white rounded border border-emerald-200 font-mono font-bold text-zinc-900 text-center break-all">
-                    {email}
-                  </div>
-                  <p className="text-[11px] text-zinc-500 italic">
-                    Periksa kotak masuk (Inbox) atau folder Spam email Anda. Tautan berlaku selama 60 menit.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsForgotPassword(false);
-                    setForgotSuccess(false);
-                    setErrorMsg('');
-                  }}
-                  className="w-full py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-zinc-900 hover:bg-black text-white rounded transition-colors shadow-xs"
-                >
-                  Kembali ke Halaman Masuk
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleForgotSubmit} className="space-y-3">
+            {/* Email & Password Form */}
+            <form onSubmit={handleSubmit} className="space-y-3.5">
+              {isRegister && (
                 <div>
-                  <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-                    Email Akun Terdaftar
+                  <label className="font-display mb-1 block text-xs font-bold uppercase tracking-[0.04em] text-[#4A5259]">
+                    Nama Lengkap
                   </label>
                   <input
-                    type="email"
+                    type="text"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@email.com"
-                    maxLength={254}
-                    autoComplete="email"
-                    className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
+                    value={namaLengkap}
+                    onChange={(e) => setNamaLengkap(e.target.value)}
+                    placeholder="Contoh: Arya Pratama"
+                    className="font-body w-full rounded-[5px] border border-[#171D22]/30 bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#171D22] placeholder:text-[#6C747B] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
                   />
                 </div>
+              )}
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-zinc-900 hover:bg-black disabled:bg-zinc-400 text-white rounded transition-colors shadow-xs"
-                >
-                  <span>{loading ? 'MENGIRIM TAUTAN...' : 'KIRIM TAUTAN PEMULIHAN'}</span>
-                </button>
-              </form>
-            )
-          ) : (
-            /* VIEW 2: TAMPILAN MASUK / DAFTAR BIASA */
-            <>
-              {/* Google OAuth Button Container */}
               <div>
-                {googleClientId ? (
-                  <div className="flex justify-center w-full min-h-[40px]">
-                    <div ref={googleBtnRef} className="w-full flex justify-center" />
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg('Untuk mengaktifkan tombol Google, daftarkan Client ID di Google Cloud Console dan masukkan ke file .env (VITE_GOOGLE_CLIENT_ID).');
-                    }}
-                    className="w-full py-2 px-3 border border-zinc-300 hover:border-zinc-400 rounded bg-white text-xs font-medium text-zinc-700 flex items-center justify-center gap-2 shadow-2xs hover:bg-zinc-50 transition-colors"
-                  >
-                    <svg className="w-4 h-4" viewBox="0 0 24 24">
-                      <path
-                        fill="#4285F4"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                      />
-                    </svg>
-                    <span>{isRegister ? 'Daftar dengan Google' : 'Lanjutkan dengan Google'}</span>
-                  </button>
-                )}
+                <label className="font-display mb-1 block text-xs font-bold uppercase tracking-[0.04em] text-[#4A5259]">
+                  Alamat Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@contoh.id"
+                  className="font-body w-full rounded-[5px] border border-[#171D22]/30 bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#171D22] placeholder:text-[#6C747B] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
+                />
               </div>
 
-              {/* Divider */}
-              <div className="relative flex items-center justify-center my-3">
-                <div className="border-t border-zinc-200 w-full" />
-                <span className="bg-white px-2.5 text-[10px] font-mono uppercase tracking-widest text-zinc-500 font-semibold absolute">
-                  ATAU DENGAN EMAIL
-                </span>
-              </div>
-
-              {/* Form Email + Password */}
-              <form onSubmit={handleSubmit} className="space-y-3">
-                {isRegister && (
-                  <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-                      Nama Lengkap
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={namaLengkap}
-                      onChange={(e) => setNamaLengkap(e.target.value)}
-                      placeholder="Contoh: Budi Santoso"
-                      maxLength={100}
-                      autoComplete="name"
-                      className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-                    Email
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="font-display text-xs font-bold uppercase tracking-[0.04em] text-[#4A5259]">
+                    Kata Sandi
                   </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@email.com"
-                    maxLength={254}
-                    autoComplete="email"
-                    className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
-                  />
+                  {!isRegister && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsForgotPassword(true);
+                        setErrorMsg('');
+                      }}
+                      className="font-body text-xs font-semibold text-[#B95629] hover:underline cursor-pointer"
+                    >
+                      Lupa sandi?
+                    </button>
+                  )}
                 </div>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimal 6 karakter"
+                  className="font-body w-full rounded-[5px] border border-[#171D22]/30 bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#171D22] placeholder:text-[#6C747B] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
+                />
+              </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600">
-                      Kata Sandi
-                    </label>
-                    {!isRegister && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsForgotPassword(true);
-                          setForgotSuccess(false);
-                          setErrorMsg('');
-                        }}
-                        className="text-[11px] font-mono text-zinc-500 hover:text-zinc-900 underline transition-colors"
-                      >
-                        Lupa kata sandi?
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimal 6 karakter"
-                    maxLength={128}
-                    autoComplete={isRegister ? 'new-password' : 'current-password'}
-                    className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
-                  />
-                </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="font-display mt-1 w-full rounded-[5px] bg-[#B95629] py-3 text-sm font-semibold text-[#FCFBF7] transition hover:bg-[#9E4720] disabled:opacity-60 cursor-pointer"
+              >
+                {loading
+                  ? 'Memproses...'
+                  : isRegister
+                  ? 'Daftar & Buka Kanvas Gratis'
+                  : 'Masuk ke Ruang Kerja'}
+              </button>
+            </form>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-zinc-900 hover:bg-black disabled:bg-zinc-400 text-white rounded transition-colors shadow-xs"
-                >
-                  <span>{loading ? 'MEMPROSES...' : isRegister ? 'DAFTAR DENGAN EMAIL' : 'MASUK KE AKUN'}</span>
-                </button>
-              </form>
-            </>
-          )}
-        </div>
+            <div className="border-t border-[#171D22]/15 pt-4 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRegister(!isRegister);
+                  setErrorMsg('');
+                }}
+                className="font-body text-xs text-[#4A5259] hover:text-[#171D22] cursor-pointer"
+              >
+                {isRegister ? (
+                  <>
+                    Sudah punya akun?{' '}
+                    <strong className="font-display text-[#B95629]">Masuk di sini</strong>
+                  </>
+                ) : (
+                  <>
+                    Baru pertama kali?{' '}
+                    <strong className="font-display text-[#B95629]">Buat akun gratis</strong>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
