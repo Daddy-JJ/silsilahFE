@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { KeyRound, CheckCircle2, AlertCircle, X, ShieldCheck } from 'lucide-react';
 import { api } from '../services/api';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 export default function ResetPasswordModal({
   isOpen,
@@ -15,36 +16,35 @@ export default function ResetPasswordModal({
   const [errorMsg, setErrorMsg] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
 
+  useBodyScrollLock(isOpen);
+
   useEffect(() => {
-    if (isOpen) {
-      setNewPassword('');
-      setConfirmPassword('');
-      setErrorMsg('');
-      setIsSuccess(false);
-      setLoading(false);
-    }
-  }, [isOpen]);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMsg('');
 
-    if (!newPassword || newPassword.length < 6) {
+    if (newPassword.length < 6) {
       setErrorMsg('Kata sandi baru minimal harus 6 karakter.');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setErrorMsg('Konfirmasi kata sandi tidak cocok. Harap periksa kembali.');
+      setErrorMsg('Konfirmasi kata sandi tidak cocok.');
       return;
     }
 
     setLoading(true);
-    setErrorMsg('');
-
     try {
-      const res = await api.auth.resetPassword({
+      await api.auth.resetPassword({
         email,
         token,
         newPassword,
@@ -57,7 +57,10 @@ export default function ResetPasswordModal({
         }
       }, 2000);
     } catch (err) {
-      setErrorMsg(err.message || 'Gagal mengatur ulang kata sandi. Token mungkin telah kedaluwarsa.');
+      setErrorMsg(
+        err.message ||
+          'Gagal mereset kata sandi. Token pemulihan mungkin sudah kedaluwarsa atau tidak sah.'
+      );
     } finally {
       setLoading(false);
     }
@@ -65,102 +68,106 @@ export default function ResetPasswordModal({
 
   return (
     <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#171D22]/55 p-4"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-in fade-in duration-200 select-none cursor-pointer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Atur Ulang Kata Sandi"
     >
       <div
+        className="w-full max-w-md overflow-hidden rounded-[6px] border-[1.5px] border-[#171D22] bg-[#FCFBF7] shadow-[0_24px_48px_-16px_rgba(23,29,34,0.3)] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden border border-zinc-200 cursor-default"
       >
-        {/* Header Modal */}
-        <div className="relative p-6 text-center bg-zinc-50 border-b border-zinc-100">
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="absolute right-3 top-3 p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-200/70 transition-colors"
-              title="Tutup"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-
-          <div className="w-10 h-10 mx-auto rounded-xs bg-[#f7e043] text-black border border-yellow-400 font-mono font-black text-base flex items-center justify-center shadow-xs mb-3">
-            <KeyRound className="w-5 h-5" />
+        {/* Header */}
+        <div className="flex items-center justify-between border-b-[1.25px] border-[#171D22] bg-[#F5F2EB] px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#171D22] bg-[#FCFBF7] text-[#B95629]">
+              <KeyRound className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="font-display text-sm font-bold text-[#171D22] sm:text-base">
+                Atur Ulang Kata Sandi
+              </h2>
+              <p className="font-body text-[11px] text-[#4A5259]">
+                Pemulihan Keamanan Akun Silsilah
+              </p>
+            </div>
           </div>
-          <h2 className="text-base font-black text-zinc-900 tracking-tight uppercase">
-            Atur Kata Sandi Baru
-          </h2>
-          <p className="text-[11px] font-mono text-zinc-500 mt-1">
-            Buat kata sandi baru untuk akun Silsilah Keluarga Anda
-          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#171D22]/20 bg-[#FCFBF7] text-[#171D22] transition hover:bg-[#EDE8DC] cursor-pointer"
+            aria-label="Tutup dialog"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        {/* Body Modal */}
-        <div className="p-6 space-y-4">
-          {errorMsg && (
-            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span className="font-medium leading-tight">{errorMsg}</span>
-            </div>
-          )}
-
+        <div className="p-6">
           {isSuccess ? (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-900 text-xs space-y-2 text-center py-5">
-              <ShieldCheck className="w-8 h-8 text-emerald-600 mx-auto" />
-              <h3 className="font-bold text-sm text-emerald-800">Kata Sandi Berhasil Diperbarui!</h3>
-              <p className="text-zinc-600 leading-relaxed">
-                Anda akan otomatis dialihkan ke halaman masuk dalam sekejap...
+            <div className="space-y-3 py-4 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#15803D]/30 bg-[#F2FBF5] text-[#15803D]">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <h3 className="font-display text-base font-bold text-[#171D22]">
+                Kata Sandi Berhasil Diperbarui
+              </h3>
+              <p className="font-body text-xs leading-relaxed text-[#4A5259]">
+                Mengalihkan ke jendela masuk agar Anda bisa login dengan kata sandi baru...
               </p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500 mb-1">
-                  Akun Email
-                </label>
-                <input
-                  type="email"
-                  disabled
-                  value={email}
-                  className="w-full text-xs sm:text-sm bg-zinc-100 border border-zinc-200 text-zinc-600 rounded px-3 py-2 outline-none font-mono cursor-not-allowed"
-                />
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="flex items-center gap-2.5 rounded-[5px] border border-[#171D22]/20 bg-[#F5F2EB] p-3 text-xs text-[#171D22]">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[#15803D]" />
+                <span className="font-body truncate">
+                  Akun: <strong>{email}</strong>
+                </span>
               </div>
 
+              {errorMsg && (
+                <div className="flex items-start gap-2.5 rounded-[5px] border border-[#BE123C]/40 bg-[#FFF1F2] p-3 text-xs text-[#9F1239]">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C]" />
+                  <span className="font-body leading-relaxed">{errorMsg}</span>
+                </div>
+              )}
+
               <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-700 mb-1">
+                <label className="font-display mb-1 block text-xs font-bold uppercase tracking-[0.04em] text-[#4A5259]">
                   Kata Sandi Baru
                 </label>
                 <input
                   type="password"
                   required
+                  minLength={6}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimal 6 karakter"
-                  className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
+                  className="font-body w-full rounded-[5px] border border-[#171D22]/30 bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#171D22] caret-[#B95629] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-700 mb-1">
+                <label className="font-display mb-1 block text-xs font-bold uppercase tracking-[0.04em] text-[#4A5259]">
                   Konfirmasi Kata Sandi Baru
                 </label>
                 <input
                   type="password"
                   required
+                  minLength={6}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Ulangi kata sandi baru"
-                  className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
+                  className="font-body w-full rounded-[5px] border border-[#171D22]/30 bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#171D22] caret-[#B95629] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-zinc-900 hover:bg-black disabled:bg-zinc-400 text-white rounded transition-colors shadow-xs mt-2"
+                className="font-display w-full rounded-[5px] bg-[#B95629] py-3 text-sm font-semibold text-[#FCFBF7] transition hover:bg-[#9E4720] disabled:opacity-60 cursor-pointer"
               >
-                <span>{loading ? 'MENYIMPAN...' : 'SIMPAN KATA SANDI BARU'}</span>
+                {loading ? 'Menyimpan...' : 'Simpan Kata Sandi Baru'}
               </button>
             </form>
           )}

@@ -1,47 +1,54 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-  Plus,
-  Check,
-  CheckSquare,
-  LogOut,
-  Shield,
-  ChevronDown,
-  Users,
-  HelpCircle,
-  Edit3,
-  Settings,
-  Sparkles,
-  MessageSquarePlus,
   BookOpen,
-  Clock,
-  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  Crown,
+  Edit3,
+  FolderPlus,
+  HelpCircle,
+  LogOut,
+  MessageSquarePlus,
+  Palette,
+  Plus,
+  Search,
+  Settings,
+  ShieldCheck,
+  Users,
+  X,
 } from 'lucide-react';
-import logoApp from '../assets/logo-nexus.svg';
+import logoApp from '../assets/logo-silsilah.svg';
+import TreeStatsWidget from './TreeStatsWidget';
+import { WORKSPACE_THEME_LIST } from '../utils/workspaceThemes';
+import { formatArchivalDate } from '../utils/dateUtils';
 
-// ─── Internal MenuItem helper ──────────────────────────────────────────────────
-function MenuItem({ icon: Icon, label, onClick, iconColor = 'text-zinc-500', destructive = false, badge }) {
+function MenuItem({
+  icon: Icon,
+  label,
+  sublabel,
+  iconColor = 'text-[var(--ws-ink-muted,#64748B)]',
+  onClick,
+  danger = false,
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-2.5 text-xs font-medium transition-colors text-left cursor-pointer
-        ${destructive
-          ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700'
-          : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
-        }`}
+      className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs transition cursor-pointer ${
+        danger
+          ? 'text-[#BE123C] hover:bg-[#FFF1F2]'
+          : 'text-[var(--ws-ink,#1E293B)] hover:bg-[var(--ws-surface-muted,#F1F5F9)]'
+      }`}
     >
-      <Icon className={`w-3.5 h-3.5 shrink-0 ${destructive ? 'text-rose-500' : iconColor}`} />
-      <span className="flex-1 leading-none">{label}</span>
-      {badge && (
-        <span className="text-[9px] font-mono font-black px-1.5 py-0.5 rounded bg-zinc-900 text-[#f7e043] leading-none">
-          {badge}
-        </span>
-      )}
+      <Icon className={`h-3.5 w-3.5 shrink-0 ${danger ? 'text-[#BE123C]' : iconColor}`} />
+      <div className="min-w-0 flex-1">
+        <p className="font-display truncate font-semibold leading-tight">{label}</p>
+        {sublabel && <p className="font-body truncate text-[10px] text-[#6C747B]">{sublabel}</p>}
+      </div>
     </button>
   );
 }
 
-// ─── Main Navbar ───────────────────────────────────────────────────────────────
 export default function Navbar({
   trees = [],
   currentTree,
@@ -58,22 +65,34 @@ export default function Navbar({
   onLogout,
   memberCount = 0,
   maxMembers = 30,
-  onOpenLimitModal,
+  isExpired = false,
+  daysUntilExpiry = null,
   onOpenSuperAdmin,
   onOpenUserPanel,
   onOpenUpgrade,
   onOpenFeedback,
+  members = [],
+  onSelectSearchMember,
+  highlightedMemberId = null,
+  onClearHighlight,
+  workspaceTheme = 'daylight',
+  onChangeWorkspaceTheme,
 }) {
-  const remainingNodes = Math.max(0, maxMembers - memberCount);
-  const percentUsed = Math.min(100, Math.round((memberCount / maxMembers) * 100));
+  const effectiveMax = currentTree?.max_members || maxMembers;
+  const percentUsed = Math.min(100, Math.round((memberCount / effectiveMax) * 100));
 
-  // ── User & Tree Dropdowns state ──────────────────────────────────────────────
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isTreeMenuOpen, setIsTreeMenuOpen] = useState(false);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
   const userMenuRef = useRef(null);
   const treeMenuRef = useRef(null);
+  const statsPopoverRef = useRef(null);
+  const searchBoxRef = useRef(null);
+  const searchInputRef = useRef(null);
 
-  // Close on click-outside
   useEffect(() => {
     function handleClickOutside(e) {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
@@ -82,559 +101,524 @@ export default function Navbar({
       if (treeMenuRef.current && !treeMenuRef.current.contains(e.target)) {
         setIsTreeMenuOpen(false);
       }
+      if (statsPopoverRef.current && !statsPopoverRef.current.contains(e.target)) {
+        setIsStatsOpen(false);
+      }
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+        setIsSearchOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Close on ESC key
+  // Shortcut Ctrl+K / Cmd+K to jump straight to Cari Nama
   useEffect(() => {
-    function handleKeyDown(e) {
-      if (e.key === 'Escape') {
-        setIsUserMenuOpen(false);
-        setIsTreeMenuOpen(false);
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsSearchOpen(true);
+        searchInputRef.current?.focus();
       }
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const closeMenu = (callback) => {
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return members.slice(0, 6);
+    return members
+      .filter((m) => (m.nama_lengkap || '').toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [members, searchQuery]);
+
+  const closeUserMenu = (cb) => {
     setIsUserMenuOpen(false);
-    setIsTreeMenuOpen(false);
-    if (callback) callback();
+    cb?.();
   };
 
-  // ── Membership calculation ───────────────────────────────────────────────────
-  const planCode =
-    currentTree?.membership_plan ||
-    (maxMembers >= 200 ? 'DINASTI' : maxMembers >= 100 ? 'KELUARGA_BESAR' : 'FREE');
-  const membershipStatus =
-    currentTree?.membership_status || (planCode === 'FREE' ? 'LIFETIME' : 'ACTIVE');
-  const expiresAtStr =
-    currentTree?.membership_expires_at ||
-    currentTree?.subscription_expires_at ||
-    (typeof window !== 'undefined' && currentTree?.id
-      ? localStorage.getItem(`silsilah_sub_${currentTree.id}`)
-      : null);
+  const canEdit = ['ADMIN_UTAMA', 'KONTRIBUTOR'].includes(currentTree?.role);
+  const isAdmin = currentTree?.role === 'ADMIN_UTAMA';
+  const isFreePlan = (currentTree?.membership_plan || 'FREE') === 'FREE';
+  const ownedTreesCount = trees.filter(
+    (t) => t.role === 'ADMIN_UTAMA' || t.created_by_user_id === user?.id
+  ).length;
+  const maxTreesAllowed = Math.max(
+    1,
+    ...trees
+      .filter((t) => t.role === 'ADMIN_UTAMA' || t.created_by_user_id === user?.id)
+      .map((t) => Number(t.max_trees || 1))
+  );
+  const planDisplayName =
+    currentTree?.plan_name ||
+    (currentTree?.membership_plan === 'DINASTI'
+      ? 'Paket Dinasti'
+      : currentTree?.membership_plan === 'KELUARGA_BESAR'
+      ? 'Paket Keluarga Besar'
+      : 'Dasar Gratis');
+  const isNearExpiry = !isFreePlan && !isExpired && daysUntilExpiry !== null && daysUntilExpiry <= 14;
 
-  const PLAN_NAMES = {
-    FREE: 'Paket Dasar (Gratis)',
-    KELUARGA_BESAR: 'Paket Keluarga Besar',
-    DINASTI: 'Paket Dinasti',
+  const handleSelectMemberFromSearch = (m) => {
+    setIsSearchOpen(false);
+    setSearchQuery('');
+    onSelectSearchMember?.(m);
   };
-
-  const isPaidPlan = planCode !== 'FREE' && maxMembers > 30;
-  let membershipInfo = {
-    isPaid: false,
-    planCode,
-    planName: 'Paket Dasar (Gratis)',
-    diffDays: null,
-    formattedDate: 'Akses Selamanya',
-    isExpired: false,
-    isExpiringSoon: false,
-  };
-
-  if (isPaidPlan) {
-    const planName =
-      PLAN_NAMES[planCode] ||
-      currentTree?.plan_name ||
-      (typeof window !== 'undefined' && currentTree?.id
-        ? localStorage.getItem(`silsilah_plan_${currentTree.id}`)
-        : null) ||
-      (maxMembers >= 200 ? 'Paket Dinasti' : 'Paket Keluarga Besar');
-
-    let diffDays = 365;
-    let formattedDate = '1 Tahun';
-    let isExpired = membershipStatus === 'EXPIRED';
-    let isExpiringSoon = false;
-
-    if (expiresAtStr) {
-      const expDate = new Date(expiresAtStr);
-      if (!isNaN(expDate.getTime())) {
-        const now = new Date();
-        const diffMs = expDate.getTime() - now.getTime();
-        diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-        formattedDate = expDate.toLocaleDateString('id-ID', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        });
-        isExpired = membershipStatus === 'EXPIRED' || diffDays <= 0;
-        isExpiringSoon = !isExpired && diffDays > 0 && diffDays <= 30;
-      }
-    }
-
-    membershipInfo = {
-      isPaid: true,
-      planCode,
-      planName,
-      diffDays,
-      formattedDate,
-      isExpired,
-      isExpiringSoon,
-    };
-  }
-
-  // ── Derived user display ─────────────────────────────────────────────────────
-  const userInitial = user?.nama_lengkap?.[0]?.toUpperCase() || 'U';
-  const userFirstName = user?.nama_lengkap?.split(' ')[0] || 'User';
-  const userRoleLabel =
-    user?.system_role === 'SUPER_ADMIN' ? 'SUPER ADMIN' : currentTree?.role || 'PANEL';
 
   return (
-    <header className="bg-white border-b border-zinc-200 select-none z-20 shrink-0">
-      {/* ── Top Editorial Ticker ─────────────────────────────────────────────── */}
-      <div className="h-7 border-b border-zinc-100 px-3 sm:px-6 flex items-center justify-between text-[11px] font-mono tracking-widest text-zinc-400 uppercase overflow-hidden [@media(max-height:500px)]:hidden">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span className="text-zinc-500 font-semibold truncate">SILSILAH KELUARGA</span>
-          <span className="text-zinc-300 shrink-0">—</span>
-          <span className="font-medium text-zinc-700 truncate">RAWAT SILSILAH BERSAMA</span>
-        </div>
-
-        {/* Center Architectural Crosshair */}
-        <div className="hidden md:flex items-center gap-1 text-zinc-300 font-mono text-xs shrink-0">
-          <span>—</span>
-          <span>┼</span>
-          <span>—</span>
-        </div>
-
-        <div className="hidden sm:flex items-center gap-2 shrink-0">
-          <span className="text-zinc-500 font-medium">
-            {membershipInfo.isPaid
-              ? `${membershipInfo.planName.toUpperCase()} • ${
-                  membershipInfo.isExpired
-                    ? 'KEDALUWARSA'
-                    : `AKTIF HINGGA ${membershipInfo.formattedDate} (${membershipInfo.diffDays} HARI LAGI)`
-                }`
-              : `KUOTA ${maxMembers} ANGGOTA (PAKET DASAR)`}
+    <header className="sticky top-0 z-40 flex h-14 w-full shrink-0 items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--ws-header-border,#E2E8F0)] bg-[var(--ws-header-bg,#FFFFFF)] px-2.5 sm:px-5 transition-colors duration-200">
+      {/* Left: Brand Crest + Active Tree Switcher */}
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
+          <img
+            src={logoApp}
+            alt="Logo Silsilah Keluarga Indonesia"
+            className="h-7 w-7 sm:h-8 sm:w-8 object-contain"
+          />
+          <span className="font-display hidden xl:inline text-sm font-bold tracking-[-0.015em] text-[var(--ws-ink,#1E293B)]">
+            Silsilah Keluarga
           </span>
-          <span className="text-zinc-300">•</span>
-          <span className="font-semibold text-zinc-700">PRIVAT &amp; AMAN</span>
         </div>
-      </div>
 
-      {/* ── Main Navbar Bar ──────────────────────────────────────────────────── */}
-      <div className="h-14 sm:h-16 [@media(max-height:500px)]:!h-10 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+        <span className="hidden xl:inline text-[var(--ws-card-border,#CBD5E1)]">|</span>
 
-        {/* LEFT: Brand + Unified Universe Switcher ─────────────────────────── */}
-        <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
-          {/* Brand Logo */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <img src={logoApp} alt="Logo Silsilah" className="w-8 h-8 object-contain" />
-            <div className="hidden sm:block [@media(max-height:500px)]:hidden">
-              <h1 className="font-black text-zinc-900 text-base leading-none tracking-tight">
-                Silsilah<span className="font-black"> Keluarga Indonesia</span>
-              </h1>
-            </div>
-          </div>
+        {/* Tree Switcher Dropdown + Role Badge */}
+        <div ref={treeMenuRef} className="relative flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setIsTreeMenuOpen((prev) => !prev)}
+            className="font-display flex max-w-[116px] sm:max-w-[190px] items-center gap-1 sm:gap-1.5 rounded-[5px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-[var(--ws-ink,#1E293B)] transition hover:border-[var(--ws-accent,#0369A1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ws-focus-ring,#0284C7)] cursor-pointer"
+            title="Pilih atau kelola pohon keluarga"
+          >
+            <span className="truncate">{currentTree?.nama_silsilah || 'Pilih Pohon'}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--ws-ink-muted,#64748B)]" />
+          </button>
 
-          <div className="h-6 w-px bg-zinc-200 hidden sm:block shrink-0" />
-
-          {/* Unified Universe (Tree) Switcher & Actions (Pola A) */}
-          <div ref={treeMenuRef} className="relative shrink-0">
-            {/* Trigger Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsTreeMenuOpen((prev) => !prev);
-                setIsUserMenuOpen(false);
-              }}
-              aria-haspopup="menu"
-              aria-expanded={isTreeMenuOpen}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-zinc-300 hover:border-zinc-400 bg-zinc-50 hover:bg-zinc-100 text-zinc-900 transition-all cursor-pointer max-w-[150px] sm:max-w-[220px]"
-              title={`Semesta Aktif: ${currentTree?.nama_silsilah || 'Pilih Semesta'}`}
+          {currentTree?.role && (
+            <span
+              className={`font-display hidden lg:inline-flex shrink-0 items-center rounded-[4px] border px-2 py-0.5 text-[10px] font-bold tracking-[0.02em] ${
+                currentTree.role === 'ADMIN_UTAMA'
+                  ? 'border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-accent-soft,#E0F2FE)] text-[var(--ws-accent-soft-text,#075985)]'
+                  : currentTree.role === 'KONTRIBUTOR'
+                  ? 'border-[#3B82F6]/30 bg-[#EFF6FF] text-[#1D4ED8]'
+                  : 'border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] text-[var(--ws-ink-muted,#64748B)]'
+              }`}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span className="font-bold text-xs sm:text-sm truncate">
-                {currentTree?.nama_silsilah || 'Pilih Semesta'}
-              </span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-zinc-400 shrink-0 transition-transform duration-200 ${
-                  isTreeMenuOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+              {currentTree.role === 'ADMIN_UTAMA'
+                ? 'Admin Utama'
+                : currentTree.role === 'KONTRIBUTOR'
+                ? 'Kontributor'
+                : 'Pembaca'}
+            </span>
+          )}
 
-            {/* Dropdown Menu Panel */}
-            {isTreeMenuOpen && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full mt-2 w-64 z-50 bg-white border border-zinc-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150"
-              >
-                {/* Header Info */}
-                <div className="px-3.5 py-2 bg-zinc-50 border-b border-zinc-100 flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400">
-                    Semesta Silsilah ({trees.length})
-                  </span>
-                  {currentTree?.role && (
-                    <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700 uppercase">
-                      {currentTree.role}
-                    </span>
-                  )}
-                </div>
-
-                {/* Tree List */}
-                <div className="max-h-60 overflow-y-auto py-1 divide-y divide-zinc-50">
-                  {trees.map((t) => {
-                    const isSelected = t.id === currentTree?.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => {
-                          setIsTreeMenuOpen(false);
-                          if (onSelectTree) onSelectTree(t);
-                        }}
-                        className={`w-full flex items-center justify-between px-3.5 py-2 text-left text-xs transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-amber-50/70 text-zinc-900 font-bold'
-                            : 'hover:bg-zinc-50 text-zinc-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0 pr-2">
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                              isSelected ? 'bg-[#f7e043] ring-2 ring-black' : 'bg-zinc-300'
-                            }`}
-                          />
-                          <span className="truncate">{t.nama_silsilah}</span>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {t.role && (
-                            <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-zinc-100 text-zinc-500 uppercase">
-                              {t.role === 'ADMIN_UTAMA' ? 'ADMIN' : t.role}
-                            </span>
-                          )}
-                          {isSelected && <Check className="w-3.5 h-3.5 text-zinc-900 ml-1" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Action: Ubah Nama Semesta (khusus ADMIN_UTAMA) */}
-                {currentTree?.role === 'ADMIN_UTAMA' && (
-                  <div className="p-1 border-t border-zinc-100">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsTreeMenuOpen(false);
-                        if (onOpenRenameTree) onOpenRenameTree();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-zinc-700 hover:text-zinc-900 hover:bg-zinc-50 rounded-lg transition-colors cursor-pointer text-left"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                      <span className="truncate">Ubah Nama Semesta</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Action: Buat Semesta Baru */}
-                <div className="p-1 border-t border-zinc-100">
+          {isTreeMenuOpen && (
+            <div className="absolute left-0 top-full z-50 mt-1.5 w-72 overflow-hidden rounded-[8px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] shadow-[0_16px_32px_-12px_rgba(15,23,42,0.16)] animate-modal-in">
+              <div className="border-b border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] px-3.5 py-2 flex items-center justify-between">
+                <span className="font-display text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--ws-ink-muted,#64748B)]">
+                  Pohon Keluarga Anda ({trees.length})
+                </span>
+                {isAdmin && currentTree && onOpenRenameTree && (
                   <button
                     type="button"
                     onClick={() => {
                       setIsTreeMenuOpen(false);
-                      const ownedTrees = (trees || []).filter(
-                        (t) => t.role === 'ADMIN_UTAMA' || t.created_by_user_id === user?.id
-                      );
-                      if (ownedTrees.length >= 1) {
-                        if (onOpenLimitModal) onOpenLimitModal('TREE_LIMIT');
-                      } else {
-                        onOpenCreateTree();
-                      }
+                      onOpenRenameTree();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-zinc-900 hover:bg-[#f7e043]/30 rounded-lg transition-colors cursor-pointer text-left"
+                    className="font-display inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ws-accent,#0369A1)] hover:underline cursor-pointer"
                   >
-                    <div className="w-4 h-4 rounded-full bg-zinc-900 text-[#f7e043] flex items-center justify-center font-bold text-xs shrink-0">
-                      +
-                    </div>
-                    <span>Buat Semesta Baru...</span>
+                    <Edit3 className="h-3 w-3" />
+                    <span>Ganti Nama</span>
                   </button>
+                )}
+              </div>
+
+              <div className="max-h-56 overflow-y-auto py-1">
+                {trees.map((t) => {
+                  const isCurrent = currentTree?.id === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setIsTreeMenuOpen(false);
+                        onSelectTree?.(t);
+                      }}
+                      className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-xs transition cursor-pointer ${
+                        isCurrent
+                          ? 'bg-[var(--ws-accent-soft,#E0F2FE)] font-bold text-[var(--ws-accent-soft-text,#075985)]'
+                          : 'text-[var(--ws-ink,#1E293B)] hover:bg-[var(--ws-surface-muted,#F1F5F9)]'
+                      }`}
+                    >
+                      <span className="font-display truncate pr-2">{t.nama_silsilah}</span>
+                      <span className="font-display shrink-0 rounded-[4px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ws-ink-muted,#64748B)]">
+                        {t.role === 'ADMIN_UTAMA'
+                          ? 'Admin Utama'
+                          : t.role === 'KONTRIBUTOR'
+                          ? 'Kontributor'
+                          : 'Pembaca'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="border-t border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] p-2 space-y-1.5">
+                <div className="flex items-center justify-between px-1 text-[10px] text-[var(--ws-ink-muted,#64748B)]">
+                  <span className="font-body">Kuota pohon pribadi</span>
+                  <span className="font-display tabular-nums font-bold text-[var(--ws-ink,#1E293B)]">
+                    {ownedTreesCount}/{maxTreesAllowed} Pohon
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsTreeMenuOpen(false);
+                    onOpenCreateTree?.();
+                  }}
+                  className="font-display flex w-full items-center justify-center gap-1.5 rounded-[5px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] py-2 text-xs font-bold text-[var(--ws-ink,#1E293B)] transition hover:bg-[var(--ws-surface-muted,#F1F5F9)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ws-focus-ring,#0284C7)] cursor-pointer"
+                >
+                  <FolderPlus className="h-3.5 w-3.5 text-[var(--ws-accent,#0369A1)]" />
+                  <span>Buat Pohon Baru</span>
+                </button>
               </div>
-            )}
-          </div>
-
-          {/* Role Badge — lg+ only */}
-          {currentTree?.role && (
-            <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-mono font-bold tracking-wider px-2 py-0.5 rounded-sm uppercase bg-zinc-100 border border-zinc-200 text-zinc-700 shrink-0">
-              <Shield className="w-2.5 h-2.5" />
-              {currentTree.role}
-            </span>
+            </div>
           )}
-
-          {/* Membership Badge — inline in left zone */}
-          {membershipInfo.isPaid ? (
-            membershipInfo.isExpired ? (
-              <div className="hidden lg:inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-300 shadow-2xs shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-                <span className="font-bold uppercase">{membershipInfo.planName} • Kedaluwarsa</span>
-                {onOpenUpgrade && currentTree?.role === 'ADMIN_UTAMA' && (
-                  <button
-                    type="button"
-                    onClick={onOpenUpgrade}
-                    className="ml-1 px-1.5 py-0.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded text-[9px] uppercase tracking-wider cursor-pointer"
-                  >
-                    Perpanjang
-                  </button>
-                )}
-              </div>
-            ) : membershipInfo.isExpiringSoon ? (
-              <div className="hidden lg:inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-300 shadow-2xs shrink-0">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
-                <span className="font-bold">{membershipInfo.planName}</span>
-                <span className="text-amber-700 font-semibold">• Sisa {membershipInfo.diffDays} hari</span>
-                {onOpenUpgrade && currentTree?.role === 'ADMIN_UTAMA' && (
-                  <button
-                    type="button"
-                    onClick={onOpenUpgrade}
-                    className="ml-1 px-1.5 py-0.5 bg-amber-500 hover:bg-amber-600 text-black font-bold rounded text-[9px] uppercase tracking-wider cursor-pointer"
-                  >
-                    Perpanjang
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="hidden xl:inline-flex items-center gap-1.5 text-[10px] font-mono px-2.5 py-0.5 rounded bg-zinc-900 text-white border border-zinc-800 shadow-2xs shrink-0">
-                <Sparkles className="w-3 h-3 text-[#f7e043]" />
-                <span className="font-bold text-[#f7e043]">{membershipInfo.planName}</span>
-                <span className="text-zinc-400">•</span>
-                <span className="text-zinc-300">
-                  Aktif s/d {membershipInfo.formattedDate} ({membershipInfo.diffDays} hari lagi)
-                </span>
-              </div>
-            )
-          ) : null}
         </div>
+      </div>
 
-        {/* CENTER: Capacity Widget ───────────────────────────────────────────── */}
-        <div className="hidden xl:flex [@media(max-height:500px)]:!hidden items-center gap-4 bg-zinc-50 border border-zinc-200 px-3.5 py-1.5 rounded-md shrink-0">
-          <div className="flex items-center gap-3">
-            <div>
-              <div className="text-[9px] font-mono uppercase tracking-wider text-zinc-400">
-                Anggota
-              </div>
-              <div className="text-xs font-black font-mono text-zinc-900">{memberCount}</div>
-            </div>
-            <div className="w-px h-5 bg-zinc-200" />
-            <div>
-              <div className="text-[9px] font-mono uppercase tracking-wider text-zinc-400">
-                Sisa Kuota
-              </div>
-              <div className="text-xs font-black font-mono text-zinc-900">{remainingNodes}</div>
-            </div>
-          </div>
-
-          {/* Dual-tone Bar */}
-          <div className="w-24 flex flex-col gap-1">
-            <div className="w-full h-2 rounded-xs bg-zinc-200 overflow-hidden flex">
-              <div
-                className="h-full bg-zinc-900 transition-all duration-300"
-                style={{ width: `${percentUsed}%` }}
-                title={`Terpakai: ${memberCount}`}
-              />
-              <div
-                className="h-full bg-[#f7e043] transition-all duration-300"
-                style={{ width: `${100 - percentUsed}%` }}
-                title={`Sisa: ${remainingNodes}`}
-              />
-            </div>
-            <div className="flex justify-between text-[9px] font-mono text-zinc-400 leading-none">
-              <span>{percentUsed}%</span>
-              <span>MAX {maxMembers}</span>
-            </div>
-          </div>
-
-          {onOpenUpgrade && currentTree?.role === 'ADMIN_UTAMA' && (
+      {/* Center: Quick Cari Nama (Ctrl/Cmd + K) */}
+      <div ref={searchBoxRef} className="relative hidden md:block flex-1 min-w-[140px] max-w-xs">
+        <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ws-ink-muted,#64748B)]" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onFocus={() => setIsSearchOpen(true)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setIsSearchOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && searchResults.length > 0) {
+                e.preventDefault();
+                handleSelectMemberFromSearch(searchResults[0]);
+              }
+              if (e.key === 'Escape') {
+                setIsSearchOpen(false);
+                searchInputRef.current?.blur();
+              }
+            }}
+            placeholder="Cari nama kerabat... (Ctrl+K)"
+            className="font-body w-full rounded-[5px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] py-1.5 pl-8 pr-7 text-xs text-[var(--ws-ink,#1E293B)] placeholder:text-[var(--ws-ink-muted,#64748B)] focus:border-[var(--ws-accent,#0369A1)] focus:bg-[#FFFFFF] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ws-focus-ring,#0284C7)]"
+          />
+          {searchQuery && (
             <button
               type="button"
-              onClick={onOpenUpgrade}
-              className="flex items-center gap-1 text-[10px] font-mono font-black uppercase px-2 py-1 bg-[#f7e043] hover:bg-yellow-400 text-black rounded transition-all shadow-2xs border border-yellow-500 cursor-pointer"
-              title="Upgrade Kuota & Paket Silsilah"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 text-[var(--ws-ink-muted,#64748B)] hover:text-[var(--ws-ink,#1E293B)] cursor-pointer"
+              aria-label="Hapus pencarian"
             >
-              <Sparkles className="w-3 h-3" />
-              <span>Upgrade</span>
+              <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
 
-        {/* RIGHT: Primary Actions + User Dropdown ──────────────────────────── */}
-        <div className="flex items-center gap-1 sm:gap-2">
-
-          {/* ① Tambah Anggota — ADMIN_UTAMA & KONTRIBUTOR */}
-          {['ADMIN_UTAMA', 'KONTRIBUTOR'].includes(currentTree?.role) && (
-            <button
-              type="button"
-              onClick={() => {
-                if (memberCount >= maxMembers) {
-                  if (onOpenLimitModal) onOpenLimitModal('NODE_LIMIT');
-                } else {
-                  onOpenAddMember();
-                }
-              }}
-              className="flex items-center gap-1.5 text-xs font-bold bg-white border border-zinc-300 hover:bg-zinc-50 text-zinc-800 px-2.5 sm:px-3 py-1.5 rounded-md transition-all shadow-2xs cursor-pointer"
-              title="Tambah Anggota Keluarga"
-            >
-              <Plus className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
-              <span className="hidden sm:inline">Tambah Anggota</span>
-            </button>
-          )}
-
-          {/* ② Usulan Perubahan — ADMIN_UTAMA & KONTRIBUTOR */}
-          {['ADMIN_UTAMA', 'KONTRIBUTOR'].includes(currentTree?.role) && (
-            <button
-              type="button"
-              onClick={onOpenApprovals}
-              className="relative flex items-center gap-1.5 text-xs font-bold bg-white border border-zinc-300 hover:bg-zinc-50 text-zinc-800 px-2.5 sm:px-3 py-1.5 rounded-md transition-all shadow-2xs cursor-pointer"
-              title="Tinjau Usulan Perubahan"
-            >
-              <CheckSquare className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
-              <span className="hidden sm:inline">Usulan</span>
-              {pendingCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#f7e043] text-black border border-yellow-500 leading-none">
-                  {pendingCount}
-                </span>
+        {isSearchOpen && members.length > 0 && (
+          <div className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-[8px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] shadow-[0_16px_32px_-12px_rgba(15,23,42,0.16)]">
+            <div className="border-b border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] px-3 py-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.05em] text-[var(--ws-ink-muted,#64748B)]">
+              <span>Temukan &amp; Sorot Jalur ({searchResults.length})</span>
+              {highlightedMemberId && onClearHighlight && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearHighlight();
+                    setIsSearchOpen(false);
+                  }}
+                  className="text-[var(--ws-accent,#0369A1)] hover:underline cursor-pointer"
+                >
+                  Reset Sorotan
+                </button>
               )}
-            </button>
-          )}
-
-          {/* ③ Kolaborator — sm+ only (ada di FAB untuk mobile) */}
-          {currentTree && (
-            <button
-              type="button"
-              onClick={onOpenCollaborators}
-              className="hidden sm:flex [@media(max-height:500px)]:!hidden items-center gap-1.5 text-xs font-bold bg-white border border-zinc-300 hover:bg-zinc-50 text-zinc-800 px-2.5 sm:px-3 py-1.5 rounded-md transition-all shadow-2xs cursor-pointer"
-              title="Kelola & Undang Kolaborator"
-            >
-              <Users className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
-              <span className="hidden sm:inline">Kolaborator</span>
-            </button>
-          )}
-
-          {/* Divider */}
-          <div className="h-6 w-px bg-zinc-200 mx-0.5 sm:mx-1 shrink-0" />
-
-          {/* ④ User Avatar Dropdown ──────────────────────────────────────────── */}
-          <div ref={userMenuRef} className="relative">
-            {/* Trigger */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsUserMenuOpen((prev) => !prev);
-                setIsTreeMenuOpen(false);
-              }}
-              aria-haspopup="menu"
-              aria-expanded={isUserMenuOpen}
-              className="flex items-center gap-1.5 p-1 sm:px-2 sm:py-1.5 rounded-md border border-zinc-200 hover:border-zinc-400 hover:bg-zinc-50 transition-all text-left group cursor-pointer"
-              title={`Menu Akun (${user?.email || 'Pengguna'})`}
-            >
-              {/* Avatar initial */}
-              <div className="w-7 h-7 rounded-sm bg-zinc-900 text-[#f7e043] flex items-center justify-center font-black text-xs font-mono group-hover:scale-105 transition-transform shadow-2xs shrink-0">
-                {userInitial}
-              </div>
-              {/* Name + role — md+ */}
-              <div className="hidden md:block leading-none">
-                <div className="text-[11px] font-bold text-zinc-800 truncate max-w-[72px]">
-                  {userFirstName}
-                </div>
-                <div className="text-[9px] font-mono text-zinc-400 uppercase mt-0.5 truncate">
-                  {userRoleLabel}
-                </div>
-              </div>
-              {/* Chevron — sm+ */}
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-zinc-400 hidden sm:block transition-transform duration-200 ${
-                  isUserMenuOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            {/* Dropdown Panel */}
-            {isUserMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 top-full mt-2 w-56 z-50 bg-white border border-zinc-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150"
-              >
-                {/* User Info Header */}
-                <div className="px-4 py-3 bg-zinc-900 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-md bg-zinc-800 border border-zinc-700 text-[#f7e043] flex items-center justify-center font-black text-sm font-mono shrink-0">
-                    {userInitial}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-white truncate leading-snug">
-                      {user?.nama_lengkap || 'Pengguna'}
+            </div>
+            {searchResults.length === 0 ? (
+              <p className="font-body p-3 text-center text-xs text-[var(--ws-ink-muted,#64748B)]">
+                Tidak ada anggota bernama &ldquo;{searchQuery}&rdquo;.
+              </p>
+            ) : (
+              <div className="max-h-64 divide-y divide-[var(--ws-card-border,#CBD5E1)]/60 overflow-y-auto">
+                {searchResults.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleSelectMemberFromSearch(m)}
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-xs transition hover:bg-[var(--ws-surface-muted,#F1F5F9)] cursor-pointer"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <p className="font-display truncate font-semibold text-[var(--ws-ink,#1E293B)]">
+                        {m.nama_lengkap}
+                      </p>
+                      <p className="font-body tabular-nums text-[10px] text-[var(--ws-ink-muted,#64748B)]">
+                        {m.tanggal_lahir ? formatArchivalDate(m.tanggal_lahir) : 'Tahun tidak tercatat'}
+                      </p>
                     </div>
-                    <div className="text-[10px] font-mono text-zinc-400 truncate mt-0.5">
-                      {user?.email}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Pengaturan Akun */}
-                <div className="py-1">
-                  <MenuItem
-                    icon={Settings}
-                    label="Pengaturan Akun"
-                    onClick={() => closeMenu(onOpenUserPanel)}
-                  />
-                </div>
-
-                <div className="border-t border-zinc-100" />
-
-                {/* Help & Info group */}
-                <div className="py-1">
-                  <MenuItem
-                    icon={BookOpen}
-                    label="Panduan"
-                    iconColor="text-zinc-500"
-                    onClick={() => closeMenu(onOpenGuide)}
-                  />
-                  <MenuItem
-                    icon={HelpCircle}
-                    label="About &amp; FAQ"
-                    iconColor="text-zinc-500"
-                    onClick={() => closeMenu(onOpenAboutFaq)}
-                  />
-                  {onOpenFeedback && (
-                    <MenuItem
-                      icon={MessageSquarePlus}
-                      label="Beri Masukan"
-                      iconColor="text-amber-500"
-                      onClick={() => closeMenu(onOpenFeedback)}
-                    />
-                  )}
-                </div>
-
-                {/* Super Admin — conditional */}
-                {user?.system_role === 'SUPER_ADMIN' && (
-                  <>
-                    <div className="border-t border-zinc-100" />
-                    <div className="py-1">
-                      <MenuItem
-                        icon={Shield}
-                        label="Portal Admin"
-                        iconColor="text-yellow-500"
-                        badge="ADMIN"
-                        onClick={() => closeMenu(onOpenSuperAdmin)}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {/* Logout — destructive */}
-                <div className="border-t border-zinc-100 py-1">
-                  <MenuItem
-                    icon={LogOut}
-                    label="Keluar"
-                    destructive
-                    onClick={() => closeMenu(onLogout)}
-                  />
-                </div>
+                    <span
+                      className={`font-display shrink-0 rounded-[4px] border px-1.5 py-0.5 text-[10px] font-bold ${
+                        m.jenis_kelamin === 'L'
+                          ? 'border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]'
+                          : 'border-[#FDA4AF] bg-[#FFF1F2] text-[#BE123C]'
+                      }`}
+                    >
+                      {m.jenis_kelamin === 'L' ? 'L' : 'P'}
+                    </span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
+        )}
+      </div>
+
+      {/* Right: Operational Controls & Profile */}
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        {/* Integrated Quota & Stats Popover Trigger (Desktop & Mobile) */}
+        {currentTree && (
+          <div ref={statsPopoverRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsStatsOpen((prev) => !prev)}
+              aria-expanded={isStatsOpen}
+              className={`font-display flex items-center gap-1 sm:gap-2 rounded-[5px] border px-1.5 sm:px-2.5 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ws-focus-ring,#0284C7)] cursor-pointer ${
+                isExpired || isNearExpiry
+                  ? 'border-[#D97706] bg-[#FEF7EC] text-[#92400E] hover:bg-[#FDE68A]/40'
+                  : 'border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] text-[var(--ws-ink,#1E293B)] hover:border-[var(--ws-accent,#0369A1)]'
+              }`}
+              title={
+                isExpired
+                  ? 'Paket langganan kedaluwarsa — klik untuk ringkasan & perpanjangan'
+                  : isNearExpiry
+                  ? `Paket berakhir dalam ${daysUntilExpiry} hari — klik untuk detail`
+                  : `Ringkasan statistik & kuota: ${memberCount}/${effectiveMax} (${planDisplayName})`
+              }
+            >
+              <span className="tabular-nums">
+                {memberCount}/{effectiveMax}
+              </span>
+              <span className="hidden sm:block h-1.5 w-10 overflow-hidden rounded-full bg-[var(--ws-card-border,#CBD5E1)]/60">
+                <span
+                  className="block h-full transition-all"
+                  style={{
+                    width: `${percentUsed}%`,
+                    backgroundColor:
+                      isExpired || percentUsed >= 90
+                        ? '#BE123C'
+                        : isNearExpiry
+                        ? '#D97706'
+                        : 'var(--ws-accent, #0369A1)',
+                  }}
+                />
+              </span>
+              <ChevronDown className="h-3 w-3 text-[var(--ws-ink-muted,#64748B)]" />
+            </button>
+
+            {isStatsOpen && (
+              <div className="fixed left-3 right-3 top-14 z-50 flex justify-end sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-1.5 sm:block">
+                <TreeStatsWidget
+                  currentTree={currentTree}
+                  treeName={currentTree.nama_silsilah}
+                  members={members}
+                  pendingCount={pendingCount}
+                  maxMembers={effectiveMax}
+                  onOpenUpgrade={onOpenUpgrade}
+                  onClose={() => setIsStatsOpen(false)}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Collaborators */}
+        {currentTree && (
+          <button
+            type="button"
+            onClick={onOpenCollaborators}
+            className="font-display hidden sm:inline-flex items-center gap-1.5 rounded-[5px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ws-ink,#1E293B)] transition hover:bg-[var(--ws-surface-muted,#F1F5F9)] cursor-pointer"
+            title="Kelola Kolaborator Keluarga"
+          >
+            <Users className="h-3.5 w-3.5 text-[var(--ws-ink-muted,#64748B)]" />
+            <span className="hidden md:inline">Kolaborator</span>
+          </button>
+        )}
+
+        {/* Pending Approvals Queue */}
+        {currentTree && (isAdmin || pendingCount > 0) && (
+          <button
+            type="button"
+            onClick={onOpenApprovals}
+            className={`font-display relative inline-flex items-center gap-1 sm:gap-1.5 rounded-[5px] border px-2 sm:px-2.5 py-1 sm:py-1.5 text-xs font-semibold transition cursor-pointer ${
+              pendingCount > 0
+                ? 'border-[var(--ws-accent,#0369A1)]/50 bg-[var(--ws-accent-soft,#E0F2FE)] text-[var(--ws-accent-soft-text,#075985)] hover:bg-[var(--ws-surface-hover,#F8FAFC)]'
+                : 'border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] hover:bg-[var(--ws-surface-muted,#F1F5F9)]'
+            }`}
+            title="Antrean Peninjauan Usulan Edit"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Usulan</span>
+            {pendingCount > 0 && (
+              <span className="font-mono tabular-nums rounded-full bg-[var(--ws-accent,#0369A1)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#FFFFFF]">
+                {pendingCount}
+              </span>
+            )}
+          </button>
+        )}
+
+        {/* + Anggota Primary CTA */}
+        {canEdit && (
+          <button
+            type="button"
+            onClick={onOpenAddMember}
+            className="font-display inline-flex items-center gap-1 rounded-[5px] bg-[var(--ws-accent,#0369A1)] px-2 sm:px-3 py-1 sm:py-1.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[var(--ws-accent-hover,#075985)] cursor-pointer shadow-xs"
+          >
+            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+            <span className="hidden sm:inline">Anggota</span>
+          </button>
+        )}
+
+        {/* User Profile Dropdown */}
+        <div ref={userMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setIsUserMenuOpen((prev) => !prev)}
+            className="flex h-7 sm:h-8 items-center gap-1 sm:gap-1.5 rounded-[5px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] px-1.5 sm:px-2 text-xs font-semibold text-[var(--ws-ink,#1E293B)] transition hover:border-[var(--ws-accent,#0369A1)] cursor-pointer"
+            aria-label="Menu Pengguna"
+          >
+            <span className="font-display flex h-5 w-5 items-center justify-center rounded-full bg-[var(--ws-accent,#0369A1)] text-[10px] font-bold text-[#FFFFFF]">
+              {(user?.nama_lengkap || user?.email || 'U').charAt(0).toUpperCase()}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 text-[var(--ws-ink-muted,#64748B)]" />
+          </button>
+
+          {isUserMenuOpen && (
+            <div className="absolute right-0 top-full z-50 mt-1.5 w-64 overflow-hidden rounded-[8px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] shadow-[0_16px_32px_-12px_rgba(15,23,42,0.16)] animate-modal-in">
+              <div className="border-b border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] px-3.5 py-2.5">
+                <p className="font-display truncate text-xs font-bold text-[var(--ws-ink,#1E293B)]">
+                  {user?.nama_lengkap || 'Pengguna'}
+                </p>
+                <p className="font-body truncate text-[10px] text-[var(--ws-ink-muted,#64748B)]">{user?.email}</p>
+              </div>
+
+              <div className="py-1">
+                <MenuItem
+                  icon={Settings}
+                  label="Pengaturan Akun"
+                  sublabel="Profil, paket & daftar pohon"
+                  onClick={() => closeUserMenu(onOpenUserPanel)}
+                />
+                {onOpenUpgrade && isAdmin && (
+                  <MenuItem
+                    icon={Crown}
+                    iconColor="text-[#D97706]"
+                    label="Paket & Upgrade"
+                    sublabel={
+                      isExpired
+                        ? `${planDisplayName} · Kedaluwarsa`
+                        : isFreePlan
+                        ? 'Dasar Gratis (30 anggota)'
+                        : daysUntilExpiry !== null
+                        ? `${planDisplayName} · ${daysUntilExpiry} hr lagi`
+                        : `${planDisplayName} (${effectiveMax} anggota)`
+                    }
+                    onClick={() => closeUserMenu(onOpenUpgrade)}
+                  />
+                )}
+                {user?.system_role === 'SUPER_ADMIN' && onOpenSuperAdmin && (
+                  <MenuItem
+                    icon={ShieldCheck}
+                    iconColor="text-[var(--ws-accent,#0369A1)]"
+                    label="Panel Super Admin"
+                    sublabel="Pengelolaan penuh sistem"
+                    onClick={() => closeUserMenu(onOpenSuperAdmin)}
+                  />
+                )}
+              </div>
+
+              {onChangeWorkspaceTheme && (
+                <div className="border-t border-[var(--ws-card-border,#CBD5E1)] px-3.5 py-2.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--ws-ink-muted,#64748B)]">
+                    <Palette className="h-3 w-3 text-[var(--ws-accent,#0369A1)]" />
+                    <span>Tema Kanvas</span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                    {WORKSPACE_THEME_LIST.map((t) => {
+                      const active = workspaceTheme === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => onChangeWorkspaceTheme(t.id)}
+                          className={`flex flex-col items-center gap-1 rounded-[6px] border px-1.5 py-1.5 text-center transition cursor-pointer ${
+                            active
+                              ? 'bg-[var(--ws-surface-muted,#F1F5F9)] font-bold text-[var(--ws-ink,#1E293B)]'
+                              : 'border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink-muted,#64748B)] hover:bg-[var(--ws-surface-muted,#F1F5F9)]'
+                          }`}
+                          style={
+                            active
+                              ? { borderColor: t.swatchAccent, boxShadow: `0 0 0 1px ${t.swatchAccent}` }
+                              : undefined
+                          }
+                          title={t.shortDesc}
+                          aria-pressed={active}
+                        >
+                          <span
+                            className="flex h-4 w-4 items-center justify-center rounded-full border"
+                            style={{ backgroundColor: t.swatchBg, borderColor: t.swatchAccent }}
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: t.swatchAccent }}
+                            />
+                          </span>
+                          <span className="font-display text-[10px] leading-tight">
+                            {t.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="border-t border-[var(--ws-card-border,#CBD5E1)] py-1">
+                <MenuItem
+                  icon={BookOpen}
+                  label="Panduan Penggunaan"
+                  onClick={() => closeUserMenu(onOpenGuide)}
+                />
+                <MenuItem
+                  icon={HelpCircle}
+                  label="Tentang & FAQ"
+                  onClick={() => closeUserMenu(onOpenAboutFaq)}
+                />
+                {onOpenFeedback && (
+                  <MenuItem
+                    icon={MessageSquarePlus}
+                    label="Kirim Masukan / Bug"
+                    onClick={() => closeUserMenu(onOpenFeedback)}
+                  />
+                )}
+              </div>
+
+              <div className="border-t border-[#171D22]/15 py-1">
+                <MenuItem
+                  icon={LogOut}
+                  label="Keluar Sesi"
+                  danger
+                  onClick={() => closeUserMenu(onLogout)}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

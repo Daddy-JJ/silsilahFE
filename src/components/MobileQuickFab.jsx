@@ -1,5 +1,18 @@
 import React, { useState } from 'react';
-import { Plus, X, Layers, CheckSquare, BookOpen, UserPlus, Users, HelpCircle, Sparkles, MessageSquarePlus } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle2,
+  Crown,
+  HelpCircle,
+  LayoutGrid,
+  MessageSquarePlus,
+  Plus,
+  Search,
+  Sparkles,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 
 export default function MobileQuickFab({
   onAddMember,
@@ -10,157 +23,131 @@ export default function MobileQuickFab({
   onOpenAboutFaq,
   onOpenUpgrade,
   onOpenFeedback,
+  onOpenSearch,
   pendingCount = 0,
   canAdd = true,
 }) {
   const [expanded, setExpanded] = useState(false);
 
+  const runAction = (cb) => {
+    setExpanded(false);
+    cb?.();
+  };
+
   return (
-    <div className="fixed bottom-6 right-6 z-30 flex flex-col items-end gap-2 sm:hidden [@media(max-height:500px)]:!flex select-none">
-      {/* Sub-actions Menu */}
+    <div className="fixed bottom-6 right-5 z-30 flex select-none flex-col items-end gap-2 sm:hidden [@media(max-height:500px)]:!flex">
       {expanded && (
-        <div className="flex flex-col items-end gap-2 mb-1 animate-in slide-in-from-bottom-3 duration-150">
-          {/* Action: Beri Masukan & Saran */}
-          {onOpenFeedback && (
+        <div className="mb-1 flex flex-col items-end gap-2 animate-modal-in">
+          {onOpenSearch && (
             <button
               type="button"
-              onClick={() => {
-                setExpanded(false);
-                onOpenFeedback();
-              }}
-              className="flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-zinc-300 text-zinc-800 text-xs font-mono font-bold uppercase shadow-md active:scale-95 transition-all"
+              onClick={() => runAction(onOpenSearch)}
+              className="font-display flex items-center gap-2 rounded-full border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3.5 py-2 text-xs font-bold text-[var(--ws-ink,#1E293B)] shadow-md cursor-pointer"
             >
-              <span>Beri Masukan</span>
-              <div className="w-6 h-6 rounded-full bg-amber-50 flex items-center justify-center">
-                <MessageSquarePlus className="w-3.5 h-3.5 text-amber-600" />
-              </div>
-            </button>
-          )}
-          {/* Action: Upgrade Paket */}
-          {onOpenUpgrade && (
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                onOpenUpgrade();
-              }}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#f7e043] border border-yellow-500 text-black text-xs font-mono font-black uppercase shadow-md active:scale-95 transition-all"
-            >
-              <span>Upgrade Paket</span>
-              <div className="w-6 h-6 rounded-full bg-zinc-900 text-[#f7e043] flex items-center justify-center">
-                <Sparkles className="w-3.5 h-3.5" />
-              </div>
-            </button>
-          )}
-          {/* Action: Panduan */}
-          <button
-            type="button"
-            onClick={() => {
-              setExpanded(false);
-              onOpenGuide();
-            }}
-            className="flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-zinc-300 text-zinc-800 text-xs font-mono font-bold uppercase shadow-md active:scale-95 transition-all"
-          >
-            <span>Panduan UX</span>
-            <div className="w-6 h-6 rounded-full bg-zinc-100 flex items-center justify-center">
-              <BookOpen className="w-3.5 h-3.5 text-zinc-700" />
-            </div>
-          </button>
-
-          {/* Action: About & FAQ */}
-          {onOpenAboutFaq && (
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                onOpenAboutFaq();
-              }}
-              className="flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-zinc-300 text-zinc-800 text-xs font-mono font-bold uppercase shadow-md active:scale-95 transition-all"
-            >
-              <span>About & FAQ</span>
-              <div className="w-6 h-6 rounded-full bg-zinc-100 flex items-center justify-center">
-                <HelpCircle className="w-3.5 h-3.5 text-zinc-700" />
-              </div>
+              <span>Cari Nama</span>
+              <Search className="h-3.5 w-3.5 text-[var(--ws-accent,#0369A1)]" />
             </button>
           )}
 
-          {/* Action: Kolaborator */}
-          {onOpenCollaborators && (
-            <button
-              type="button"
-              onClick={() => {
-                setExpanded(false);
-                onOpenCollaborators();
-              }}
-              className="flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-zinc-300 text-zinc-800 text-xs font-mono font-bold uppercase shadow-md active:scale-95 transition-all"
-            >
-              <span>Kolaborator</span>
-              <div className="w-6 h-6 rounded-full bg-zinc-100 flex items-center justify-center">
-                <Users className="w-3.5 h-3.5 text-zinc-700" />
-              </div>
-            </button>
-          )}
-
-          {/* Action: Atur Layout Otomatis */}
-          <button
-            type="button"
-            onClick={() => {
-              setExpanded(false);
-              onRelayout();
-            }}
-            className="flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-zinc-300 text-zinc-800 text-xs font-mono font-bold uppercase shadow-md active:scale-95 transition-all"
-          >
-            <span>Rapikan Pohon</span>
-            <div className="w-6 h-6 rounded-full bg-zinc-100 flex items-center justify-center">
-              <Layers className="w-3.5 h-3.5 text-zinc-700" />
-            </div>
-          </button>
-
-          {/* Action: Usulan Perubahan */}
-          <button
-            type="button"
-            onClick={() => {
-              setExpanded(false);
-              onOpenApprovals();
-            }}
-            className="flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-zinc-300 text-zinc-800 text-xs font-mono font-bold uppercase shadow-md active:scale-95 transition-all"
-          >
-            <span>Usulan {pendingCount > 0 ? `(${pendingCount})` : ''}</span>
-            <div className="w-6 h-6 rounded-full bg-zinc-100 flex items-center justify-center relative">
-              <CheckSquare className="w-3.5 h-3.5 text-zinc-700" />
-              {pendingCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#f7e043] border border-black" />
-              )}
-            </div>
-          </button>
-
-          {/* Action: Tambah Anggota */}
           {canAdd && (
             <button
               type="button"
-              onClick={() => {
-                setExpanded(false);
-                onAddMember();
-              }}
-              className="flex items-center gap-2 px-3 py-2 rounded-full bg-zinc-900 text-[#f7e043] text-xs font-mono font-bold uppercase shadow-md active:scale-95 transition-all"
+              onClick={() => runAction(onAddMember)}
+              className="font-display flex items-center gap-2 rounded-full bg-[var(--ws-accent,#0369A1)] px-3.5 py-2 text-xs font-bold text-[#FFFFFF] shadow-md cursor-pointer"
             >
-              <span>+ Anggota Baru</span>
-              <div className="w-6 h-6 rounded-full bg-black flex items-center justify-center">
-                <UserPlus className="w-3.5 h-3.5 text-[#f7e043]" />
-              </div>
+              <span>+ Tambah Anggota</span>
+              <UserPlus className="h-3.5 w-3.5" />
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => runAction(onRelayout)}
+            className="font-display flex items-center gap-2 rounded-full border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3.5 py-2 text-xs font-bold text-[var(--ws-ink,#1E293B)] shadow-md cursor-pointer"
+          >
+            <span>Rapikan Bagan</span>
+            <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => runAction(onOpenApprovals)}
+            className="font-display flex items-center gap-2 rounded-full border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3.5 py-2 text-xs font-bold text-[var(--ws-ink,#1E293B)] shadow-md cursor-pointer"
+          >
+            <span>
+              Usulan Perubahan {pendingCount > 0 ? `(${pendingCount})` : ''}
+            </span>
+            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--ws-accent,#0369A1)]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => runAction(onOpenCollaborators)}
+            className="font-display flex items-center gap-2 rounded-full border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3.5 py-2 text-xs font-bold text-[var(--ws-ink,#1E293B)] shadow-md cursor-pointer"
+          >
+            <span>Kolaborator</span>
+            <Users className="h-3.5 w-3.5 text-[var(--ws-ink-muted,#64748B)]" />
+          </button>
+
+          {onOpenUpgrade && (
+            <button
+              type="button"
+              onClick={() => runAction(onOpenUpgrade)}
+              className="font-display flex items-center gap-2 rounded-full border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3.5 py-2 text-xs font-bold text-[var(--ws-ink,#1E293B)] shadow-md cursor-pointer"
+            >
+              <span>Upgrade Paket</span>
+              <Crown className="h-3.5 w-3.5 text-[#D97706]" />
+            </button>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            {onOpenFeedback && (
+              <button
+                type="button"
+                onClick={() => runAction(onOpenFeedback)}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] text-[var(--ws-ink,#1E293B)] shadow-sm cursor-pointer"
+                title="Masukan & Bug"
+              >
+                <MessageSquarePlus className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => runAction(onOpenGuide)}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] text-[var(--ws-ink,#1E293B)] shadow-sm cursor-pointer"
+              title="Panduan Kanvas"
+            >
+              <BookOpen className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => runAction(onOpenAboutFaq)}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] text-[var(--ws-ink,#1E293B)] shadow-sm cursor-pointer"
+              title="Tentang & FAQ"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Main Trigger Button */}
+      {/* Main Trigger FAB */}
       <button
         type="button"
-        onClick={() => setExpanded(!expanded)}
-        className="w-13 h-13 rounded-full bg-zinc-900 hover:bg-black text-[#f7e043] flex items-center justify-center shadow-xl border-2 border-[#f7e043] transition-all active:scale-95"
-        aria-label="Menu Aksi Cepat Mobile"
+        onClick={() => setExpanded((prev) => !prev)}
+        className={`relative flex h-12 w-12 items-center justify-center rounded-full border shadow-[0_10px_24px_-6px_rgba(15,23,42,0.22)] transition cursor-pointer ${
+          expanded
+            ? 'border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-ink,#1E293B)] text-[#FFFFFF]'
+            : 'border-[var(--ws-accent-hover,#075985)] bg-[var(--ws-accent,#0369A1)] text-[#FFFFFF]'
+        }`}
+        aria-label={expanded ? 'Tutup menu cepat' : 'Buka menu cepat kanvas'}
       >
-        {expanded ? <X className="w-6 h-6 text-white" /> : <Plus className="w-6 h-6 text-[#f7e043]" />}
+        {expanded ? <X className="h-5 w-5" /> : canAdd ? <Plus className="h-5 w-5" /> : <LayoutGrid className="h-5 w-5" />}
+        {!expanded && pendingCount > 0 && (
+          <span className="tabular-nums absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border border-[#FFFFFF] bg-[#B95629] px-1 text-[10px] font-bold text-[#FFFFFF]">
+            {pendingCount}
+          </span>
+        )}
       </button>
     </div>
   );

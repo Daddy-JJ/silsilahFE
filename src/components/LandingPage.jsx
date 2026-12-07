@@ -1,829 +1,871 @@
 import React, { useState } from 'react';
 import {
-  GitBranch,
-  Shield,
-  Layers,
-  Sparkles,
   ArrowRight,
-  Heart,
-  Users,
-  CheckCircle2,
-  Lock,
+  Check,
+  ChevronDown,
+  Crown,
   Download,
+  Eye,
+  FileCheck2,
+  GitBranch,
   HelpCircle,
-  Phone,
+  Lock,
   Mail,
   MapPin,
-  CreditCard,
-  Zap,
+  Phone,
+  ShieldCheck,
+  UserCheck,
+  Users,
 } from 'lucide-react';
-import logoApp from '../assets/logo-nexus.svg';
+import InteractiveSampleTree from './InteractiveSampleTree';
 import ComplianceModal from './ComplianceModal';
+import '../styles/landing-hero.css';
+
+const PILLARS = [
+  {
+    id: 'layout',
+    spec: 'Tata Letak Otomatis',
+    title: 'Bagan Selalu Rapi Tanpa Bertabrakan',
+    description:
+      'Setiap pasangan dan garis keturunan tersusun seimbang dari leluhur hingga cucu secara otomatis. Posisi ikatan pernikahan serta cabang tiap anak tetap jelas terbaca walau anggota mencapai ratusan orang.',
+    icon: GitBranch,
+    accent: '#1D4ED8',
+  },
+  {
+    id: 'collaboration',
+    spec: 'Dengan Persetujuan Anda',
+    title: 'Kerja Sama Aman dengan Kerabat',
+    description:
+      'Bagikan tautan lihat saja kepada keluarga luas atau undang kerabat terdekat ikut melengkapi biodata. Setiap usulan perubahan ditinjau Anda lebih dulu sebelum tampil di bagan utama.',
+    icon: ShieldCheck,
+    accent: '#B95629',
+  },
+  {
+    id: 'export',
+    spec: 'Gambar Cetak & Berkas Offline',
+    title: 'Siap Cetak Spanduk & Dibuka Offline',
+    description:
+      'Unduh bagan keluarga beresolusi tinggi untuk dicetak menjadi poster atau spanduk reuni keluarga, serta simpan salinan berkas interaktif yang tetap dapat dibuka tanpa internet.',
+    icon: Download,
+    accent: '#047857',
+  },
+];
+
+const START_STEPS = [
+  {
+    step: '01',
+    title: 'Buat Akun & Pohon Pertama',
+    body: 'Daftar gratis memakai email atau akun Google. Anda langsung mendapat kapasitas awal hingga 30 anggota tanpa perlu kartu kredit.',
+  },
+  {
+    step: '02',
+    title: 'Catat Leluhur, Pasangan & Keturunan',
+    body: 'Tambahkan anggota langsung dari bagan. Pasangan lebih dari satu hingga garis keturunan tiap anak akan tertata rapi secara otomatis.',
+  },
+  {
+    step: '03',
+    title: 'Ajak Kerabat & Simpan Kenangan',
+    body: 'Kirim tautan undangan sesuai peran masing-masing, tinjau usulan pembaruan data, lalu unduh hasilnya untuk dicetak atau disimpan.',
+  },
+];
+
+const ROLES_MATRIX = [
+  {
+    key: 'ADMIN_UTAMA',
+    badge: 'Admin Utama',
+    summary: 'Pemilik & pengelola penuh arsip silsilah keluarga.',
+    icon: Crown,
+    badgeColor: '#B95629',
+    permissions: [
+      'Menambah, mengubah, atau menghapus data anggota keluarga kapan saja secara langsung.',
+      'Meninjau, menyetujui, atau menolak setiap usulan pembaruan dari kerabat Kontributor.',
+      'Mengundang maupun mencabut akses Kontributor dan Pembaca lewat tautan undangan.',
+      'Mengelola kuota anggota serta mengunduh gambar siap cetak dan arsip offline.',
+    ],
+  },
+  {
+    key: 'KONTRIBUTOR',
+    badge: 'Kontributor',
+    summary: 'Kerabat yang Anda beri izin untuk ikut melengkapi data.',
+    icon: UserCheck,
+    badgeColor: '#1D4ED8',
+    permissions: [
+      'Menelusuri seluruh bagan silsilah lengkap dengan penyorot garis keturunan.',
+      'Mengusulkan penambahan anggota baru atau perbaikan biodata dan tahun lahir.',
+      'Setiap usulan masuk ke daftar tinjauan Anda agar tidak ada data yang keliru diubah.',
+      'Memantau status usulan yang sedang menunggu persetujuan atau sudah diterapkan.',
+    ],
+  },
+  {
+    key: 'VIEWER',
+    badge: 'Pembaca',
+    summary: 'Akses lihat saja yang aman dibagikan saat acara keluarga.',
+    icon: Eye,
+    badgeColor: '#047857',
+    permissions: [
+      'Membuka bagan silsilah secara privat melalui akun yang telah diundang.',
+      'Melihat profil lengkap, hubungan orang tua-anak, pasangan, dan urutan saudara.',
+      'Tidak dapat mengubah susunan data maupun mengundang pihak luar.',
+      'Aman dibagikan ke seluruh keluarga besar tanpa khawatir data berubah tanpa sengaja.',
+    ],
+  },
+];
+
+const PRICING_TIERS = [
+  {
+    id: 'FREE',
+    name: 'Dasar (Gratis)',
+    price: 'Rp 0',
+    period: 'Selamanya',
+    description: 'Pas untuk mulai memetakan keluarga inti hingga kakek-nenek dan cucu.',
+    highlighted: false,
+    ctaText: 'Mulai Gratis',
+    specs: [
+      '1 Pohon Keluarga aktif',
+      'Kapasitas hingga 30 anggota keluarga',
+      'Unduh gambar cetak (PNG) & berkas offline',
+      'Berbagi tautan lihat saja (Pembaca)',
+    ],
+  },
+  {
+    id: 'KELUARGA_BESAR',
+    name: 'Keluarga Besar',
+    badge: 'PALING POPULER',
+    price: 'Rp 67.000',
+    period: '/ tahun (~Rp 5.580/bln)',
+    description: 'Pilihan ideal untuk menggabungkan keluarga besar pihak ayah maupun ibu.',
+    highlighted: true,
+    ctaText: 'Pilih Keluarga Besar',
+    specs: [
+      'Hingga 2 Pohon Keluarga aktif',
+      'Kapasitas hingga 100 anggota per pohon',
+      'Hingga 3 kerabat Kontributor & Pembaca',
+      'Fitur tinjauan & persetujuan perubahan',
+    ],
+  },
+  {
+    id: 'DINASTI',
+    name: 'Dinasti',
+    price: 'Rp 99.000',
+    period: '/ tahun',
+    description: 'Dirancang untuk keluarga besar lintas generasi—seperti trah, marga, maupun bani.',
+    highlighted: false,
+    ctaText: 'Pilih Dinasti',
+    specs: [
+      'Hingga 4 Pohon Keluarga terpisah',
+      'Kapasitas hingga 200 anggota per pohon',
+      'Hingga 5 kerabat dengan pembagian peran',
+      'Unduh poster resolusi tinggi siap cetak',
+    ],
+  },
+];
+
+const LANDING_FAQS = [
+  {
+    q: 'Apakah data silsilah keluarga saya bisa ditemukan lewat pencarian Google?',
+    a: 'Tidak. Seluruh pohon keluarga bersifat privat secara bawaan dan hanya dapat diakses oleh pemilik serta akun kerabat yang telah menerima tautan undangan khusus dari Anda.',
+  },
+  {
+    q: 'Bagaimana cara kerja kolaborasi saat saudara ikut mengisi data keluarga?',
+    a: 'Saat kerabat berstatus Kontributor menambahkan anggota atau mengubah biodata, perubahan tidak langsung menimpa bagan utama. Anda sebagai Admin Utama dapat memeriksa perbandingan data lama dan baru terlebih dahulu sebelum menyetujuinya.',
+  },
+  {
+    q: 'Apa yang terjadi jika masa aktif paket Keluarga Besar atau Dinasti berakhir?',
+    a: 'Data keluarga Anda tetap tersimpan aman tanpa dihapus, dan tidak ada tagihan otomatis tanpa persetujuan. Bagan tetap bisa dilihat dan diunduh; Anda cukup memperpanjang paket jika ingin menambah anggota di atas kuota paket Dasar.',
+  },
+  {
+    q: 'Apakah paket berbayar memperpanjang tagihan secara otomatis tiap bulan?',
+    a: 'Tidak. Pembayaran dilakukan sekali bayar untuk masa aktif 1 tahun penuh lewat gerbang pembayaran resmi Duitku (QRIS, Virtual Account Bank, maupun dompet digital).',
+  },
+  {
+    q: 'Bisakah bagan keluarga dicetak untuk spanduk acara keluarga atau dibuka tanpa internet?',
+    a: 'Bisa. Anda dapat mengunduh bagan ke gambar resolusi tinggi siap cetak (PNG) maupun menyimpan salinan berkas halaman interaktif yang dapat dibuka langsung di peramban tanpa koneksi internet.',
+  },
+];
+
+const PAYMENT_CHANNELS = [
+  'QRIS',
+  'VA BCA',
+  'VA Mandiri',
+  'VA BRI',
+  'VA BNI',
+  'VA Permata',
+  'OVO',
+  'DANA',
+  'ShopeePay',
+  'LinkAja',
+];
 
 export default function LandingPage({ onOpenAuth, onOpenAboutFaq }) {
-  const [complianceModal, setComplianceModal] = useState({ isOpen: false, tab: 'refund' });
+  const [activeRoleKey, setActiveRoleKey] = useState('ADMIN_UTAMA');
+  const [openFaqIndex, setOpenFaqIndex] = useState(0);
+  const [complianceModal, setComplianceModal] = useState({ open: false, tab: 'refund' });
+
+  const activeRole = ROLES_MATRIX.find((r) => r.key === activeRoleKey) || ROLES_MATRIX[0];
+
+  const scrollToSection = (id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    } else if (id === 'hak-akses' || id === 'panduan') {
+      onOpenAboutFaq?.();
+    }
+  };
+
   return (
-    <div className="w-full h-full min-h-screen overflow-y-auto overflow-x-hidden bg-[#fafafa] text-zinc-900 font-sans flex flex-col selection:bg-[#f7e043] selection:text-black">
-      {/* Top Editorial Ticker */}
-      <div className="h-7 bg-zinc-900 text-zinc-400 border-b border-zinc-800 px-6 flex items-center justify-between text-[10px] font-mono tracking-widest uppercase">
-        <div className="flex items-center gap-2">
-          <span className="text-[#f7e043] font-bold">🌳 RAWAT & ABADIKAN SILSILAH KELUARGA BESAR ANDA</span>
-        </div>
-        <div className="hidden sm:flex items-center gap-3 text-zinc-400">
-          <span>PRIVAT & AMAN</span>
-          <span>•</span>
-          <span>AKSES BERSAMA KELUARGA</span>
-        </div>
-      </div>
-
-      {/* Navigation Header */}
-      <header className="h-16 bg-white border-b border-zinc-200 px-6 md:px-12 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-3">
-          <img
-            src={logoApp}
-            alt="Logo Silsilah Keluarga — Platform Pohon Silsilah Online Indonesia"
-            className="w-10 h-10 object-contain"
-          />
-          <div>
-            <span className="font-black text-zinc-900 text-base leading-none tracking-tight block">
-              Silsilah<span className="font-black"> Keluarga Indonesia</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-4">
+    <div id="top" className="hero-comp-scope min-h-screen w-full bg-[#F5F2EB] text-[#171D22]">
+      {/* FIRST VIEWPORT: Atlas Kartografi Kekerabatan */}
+      <main
+        className="hero-comp-frame atlas-paper-surface relative border-b border-[#171D22]/15"
+        style={{ maxWidth: '1600px' }}
+      >
+        {/* Top Survey Header Bar */}
+        <header
+          className="r-nav-bar z-30 border-b-[1.25px] border-[#171D22] bg-[#F5F2EB]"
+          data-region="nav-bar"
+          style={{ transform: 'translateZ(0)' }}
+        >
           <a
-            href="#harga"
-            className="hidden sm:flex items-center gap-1.5 text-xs font-mono font-bold uppercase text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded transition-colors"
+            href="#top"
+            className="r-brand-logo block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E]"
+            data-region="brand-logo"
+            aria-label="Silsilah Keluarga Indonesia Beranda"
           >
-            <CreditCard className="w-3.5 h-3.5 text-zinc-500" />
-            <span>Paket & Harga</span>
+            <img
+              src="/assets/plates/brand-logo.png"
+              alt="Logo Silsilah Keluarga Indonesia"
+              style={{ width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'center' }}
+            />
           </a>
 
-          <button
-            type="button"
-            onClick={onOpenAboutFaq}
-            className="flex items-center gap-1.5 text-xs font-mono font-bold uppercase text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded transition-colors"
+          <span
+            className="r-brand-name font-display flex items-center pl-[6px] pt-[3px] font-bold tracking-[-0.015em] text-[#0C0D0E]"
+            data-region="brand-name"
+            style={{ fontFamily: "'Heebo', sans-serif", fontSize: '21px', lineHeight: 1.05, whiteSpace: 'nowrap' }}
           >
-            <HelpCircle className="w-3.5 h-3.5 text-zinc-500" />
-            <span className="hidden sm:inline">Tentang & FAQ</span>
-          </button>
+            Silsilah Keluarga Indonesia
+          </span>
 
-          <button
-            type="button"
-            onClick={() => onOpenAuth(false)}
-            className="text-xs font-mono font-bold uppercase text-zinc-800 hover:text-black px-3 py-1.5 transition-colors"
+          <div
+            className="r-privacy-pill flex items-center justify-center gap-1.5 rounded-[5px] border border-[#171D22]/25 bg-[#EDE8DC]/75 px-2.5"
+            data-region="privacy-pill"
           >
-            Masuk
-          </button>
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#15803D]" aria-hidden="true" />
+            <span
+              className="font-display font-semibold uppercase tracking-[0.03em] text-[#171D22]"
+              style={{ fontFamily: "'Heebo', sans-serif", fontSize: '13px', lineHeight: 1 }}
+            >
+              PRIVAT &amp; AMAN
+            </span>
+          </div>
 
+          <nav aria-label="Navigasi utama">
+            <button
+              type="button"
+              onClick={() => scrollToSection('harga')}
+              className="r-nav-link-pricing font-display flex items-center justify-center pt-[4px] font-normal tracking-[-0.015em] text-[#0C0D0E] transition hover:text-[#B95629] cursor-pointer"
+              data-region="nav-link-pricing"
+              style={{ fontFamily: "'Heebo', sans-serif", fontSize: '17.5px', lineHeight: 1.05, whiteSpace: 'nowrap' }}
+            >
+              Paket &amp; Harga
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenAboutFaq?.()}
+              className="r-nav-link-faq font-display flex items-center justify-center pt-[4px] font-normal tracking-[-0.01em] text-[#0C0D0E] transition hover:text-[#B95629] cursor-pointer"
+              data-region="nav-link-faq"
+              style={{ fontFamily: "'Heebo', sans-serif", fontSize: '17.5px', lineHeight: 1.05, whiteSpace: 'nowrap' }}
+            >
+              Tentang &amp; FAQ
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenAuth?.(false)}
+              className="r-nav-link-login font-display flex items-center justify-center pt-[4px] font-normal tracking-[-0.015em] text-[#0C0D0E] transition hover:text-[#B95629] cursor-pointer"
+              data-region="nav-link-login"
+              style={{ fontFamily: "'Heebo', sans-serif", fontSize: '17.5px', lineHeight: 1.05, whiteSpace: 'nowrap' }}
+            >
+              Masuk
+            </button>
+
+            <div className="r-nav-cta flex items-center justify-center p-[2px]" data-region="nav-cta">
+              <button
+                type="button"
+                onClick={() => onOpenAuth?.(true)}
+                className="font-display flex h-full w-full items-center justify-center pt-[2px] rounded-[5px] bg-[#B95629] font-normal tracking-[-0.01em] text-[#F5F2EB] transition hover:bg-[#9E4720] cursor-pointer"
+                style={{ fontFamily: "'Heebo', sans-serif", fontSize: '18px', lineHeight: 1 }}
+              >
+                Mulai Gratis
+              </button>
+            </div>
+          </nav>
+        </header>
+
+        {/* Left Margin Archival Ruler */}
+        <div
+          aria-hidden="true"
+          className="r-left-margin-ruler pointer-events-none"
+          data-region="left-margin-ruler"
+        >
+          <div
+            className="absolute bottom-2 left-0 top-0 w-[12px]"
+            style={{
+              backgroundImage: 'repeating-linear-gradient(to bottom, rgba(23,29,34,0.16) 0 1px, transparent 1px 16px)',
+            }}
+          />
+          <div className="absolute bottom-2 right-[5px] top-0 w-[1px] bg-[#171D22]/40" />
+        </div>
+
+        {/* Left Editorial Hero Column */}
+        <h1
+          className="r-hero-headline font-display m-0 font-bold uppercase text-[#171D22]"
+          data-region="hero-headline"
+          style={{
+            fontFamily: "'Heebo', sans-serif",
+            fontWeight: 700,
+            fontSize: '49px',
+            lineHeight: 1.07,
+            letterSpacing: '-0.02em',
+          }}
+        >
+          SATUKAN JEJAK
+          <br />
+          KELUARGA BESAR
+          <br />
+          INDONESIA
+        </h1>
+
+        <p
+          className="r-hero-subcopy font-body m-0 text-[#171D22]"
+          data-region="hero-subcopy"
+          style={{
+            fontFamily: "'Martel Sans', sans-serif",
+            fontWeight: 400,
+            fontSize: '20px',
+            lineHeight: 1.5,
+          }}
+        >
+          Susun silsilah keluarga secara rapi bersama kerabat terdekat, dan simpan siap cetak
+          <br className="hidden min-[1180px]:inline" />{' '}
+          untuk acara temu keluarga.
+        </p>
+
+        <div className="hero-cta-row">
+          <div className="r-hero-cta-primary flex items-center justify-center p-[3px]" data-region="hero-cta-primary">
+            <button
+              type="button"
+              onClick={() => onOpenAuth?.(true)}
+              className="font-display flex h-full w-full items-center justify-center rounded-[5px] bg-[#B95629] font-normal tracking-[-0.01em] text-[#F5F2EB] transition hover:bg-[#9E4720] cursor-pointer"
+              style={{ fontFamily: "'Heebo', sans-serif", fontSize: '18.5px', lineHeight: 1 }}
+            >
+              Mulai Buat Silsilah (Gratis)
+            </button>
+          </div>
+
+          <div className="r-hero-cta-secondary flex items-center justify-center p-[2px]" data-region="hero-cta-secondary">
+            <button
+              type="button"
+              onClick={() => scrollToSection('hak-akses')}
+              className="font-display flex h-full w-full items-center justify-center rounded-[6px] border-[1.75px] border-[#171D22] bg-[#F5F2EB] font-normal text-[#171D22] transition hover:bg-[#EDE8DC] cursor-pointer"
+              style={{ fontFamily: "'Heebo', sans-serif", fontSize: '19.5px', lineHeight: 1, transform: 'translateZ(0)' }}
+            >
+              Lihat Hak Akses
+            </button>
+          </div>
+        </div>
+
+        {/* Paper Texture Plate Reference Region */}
+        <div
+          aria-hidden="true"
+          className="r-paper-texture pointer-events-none"
+          data-region="paper-texture"
+          style={{
+            backgroundImage: "url('/assets/plates/paper-texture.png')",
+            backgroundRepeat: 'repeat',
+          }}
+        />
+
+        {/* Right Interactive Cartographic Tree Canvas */}
+        <div className="hero-sim-scroll-wrap">
+          <InteractiveSampleTree onOpenExpandedInfo={onOpenAboutFaq} />
+        </div>
+        <p className="mt-2 px-4 text-center text-xs text-[#4A5259] min-[640px]:hidden">
+          Ketuk nama pada bagan simulasi untuk menyorot garis darah &amp; pasangan
+        </p>
+
+        {/* Bottom Hairline Divider & Index Strip */}
+        <div
+          aria-hidden="true"
+          className="r-bottom-divider pointer-events-none absolute inset-x-0 bg-[#F5F2EB]"
+          style={{ top: '90.6%', bottom: 0, borderTop: '1.25px solid #171D22' }}
+        >
+          <div
+            className="h-[6px] w-full"
+            style={{
+              backgroundImage: 'repeating-linear-gradient(to right, rgba(23,29,34,0.16) 0 1px, transparent 1px 32px)',
+            }}
+          />
+        </div>
+        <div
+          className="r-bottom-index-strip font-display z-20 flex items-center justify-center whitespace-nowrap font-medium text-[#0A0A0A]"
+          data-region="bottom-index-strip"
+          style={{ fontFamily: "'Heebo', sans-serif", fontSize: '21.5px', lineHeight: 1.05 }}
+        >
           <button
             type="button"
-            onClick={() => onOpenAuth(true)}
-            className="px-4 py-2 bg-zinc-900 hover:bg-black text-[#f7e043] font-mono text-xs font-bold uppercase tracking-wider rounded transition-all shadow-xs"
+            onClick={() => scrollToSection('pilar')}
+            className="hover:text-[#B95629] transition cursor-pointer"
           >
-            Mulai Gratis
+            Keunggulan Utama
+          </button>
+          <span className="mx-3 text-[#4A5259]">·</span>
+          <button
+            type="button"
+            onClick={() => scrollToSection('panduan')}
+            className="hover:text-[#B95629] transition cursor-pointer"
+          >
+            Cara Memulai &amp; Peran
+          </button>
+          <span className="mx-3 text-[#4A5259]">·</span>
+          <button
+            type="button"
+            onClick={() => scrollToSection('harga')}
+            className="hover:text-[#B95629] transition cursor-pointer"
+          >
+            Paket Dasar Rp 0 / Keluarga Besar Rp 67.000
           </button>
         </div>
-      </header>
-
-      {/* Hero Section */}
-      <main className="flex-1">
-        <section className="px-6 py-16 md:py-24 max-w-5xl mx-auto text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-mono font-bold tracking-wide">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>PLATFORM SILSILAH KELUARGA MODERN & TERSTRUKTUR</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-zinc-900 tracking-tight leading-tight max-w-4xl mx-auto uppercase">
-            Aplikasi Online Silsilah & Bagan Pohon Keluarga Indonesia
-          </h1>
-
-          <p className="text-zinc-600 text-sm sm:text-base md:text-lg max-w-2xl mx-auto font-normal leading-relaxed">
-            Dokumentasikan, rawat, dan abadikan warisan silsilah keluarga besar Anda. Platform visual interaktif dengan tata letak simetris otomatis, kolaborasi aman dua lapis lintas generasi, dan privasi tertutup terenkripsi.
-          </p>
-
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-            <button
-              type="button"
-              onClick={() => onOpenAuth(true)}
-              className="w-full sm:w-auto px-7 py-3.5 bg-zinc-900 hover:bg-black text-[#f7e043] font-mono text-xs sm:text-sm font-bold uppercase tracking-wider rounded-md transition-all shadow-md flex items-center justify-center gap-2 group"
-            >
-              <span>Mulai Buat Silsilah (Gratis)</span>
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenAboutFaq}
-              className="w-full sm:w-auto px-6 py-3.5 bg-white hover:bg-zinc-50 border border-zinc-300 text-zinc-800 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider rounded-md transition-all shadow-xs"
-            >
-              Pelajari Fitur & Hak Akses
-            </button>
-          </div>
-
-          {/* Interactive Visual Preview Mockup */}
-          <div className="pt-10 max-w-4xl mx-auto">
-            <div className="p-4 sm:p-6 bg-white rounded-xl border border-zinc-200 shadow-xl overflow-hidden relative">
-              <div className="text-[10px] font-mono text-zinc-400 uppercase tracking-wider flex items-center justify-between pb-4 border-b border-zinc-100">
-                <span>SIMULASI VISUALISASI KANVAS SILSILAH</span>
-                <span className="hidden sm:inline">ALGORITMA BOTTOM-UP SUBTREE</span>
-              </div>
-
-              {/* Mock Family Diagram: 3 Generasi (Kakek/Nenek -> Anak -> Cucu) */}
-              <div className="pt-6 pb-2 flex flex-col items-center gap-4 sm:gap-5">
-                {/* Generasi 1: Kakek & Nenek (Mbah Wiro) */}
-                <div className="flex items-center gap-3 sm:gap-4">
-                  <div className="p-3 bg-white border border-zinc-900 rounded-md shadow-xs text-left w-36 sm:w-40">
-                    <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-700">
-                      LELUHUR • L
-                    </span>
-                    <div className="font-bold text-xs text-zinc-900 mt-1 truncate">Mbah Wiro Kakung</div>
-                    <div className="text-[10px] font-mono text-zinc-400">1920 — Solo</div>
-                  </div>
-
-                  <div className="w-7 h-7 rounded-full bg-pink-50 border border-pink-200 flex items-center justify-center text-xs text-pink-500 shadow-2xs">
-                    💍
-                  </div>
-
-                  <div className="p-3 bg-white border border-zinc-900 rounded-md shadow-xs text-left w-36 sm:w-40">
-                    <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-700">
-                      LELUHUR • P
-                    </span>
-                    <div className="font-bold text-xs text-zinc-900 mt-1 truncate">Mbah Wiro Putri</div>
-                    <div className="text-[10px] font-mono text-zinc-400">1923 — Solo</div>
-                  </div>
-                </div>
-
-                {/* Knot Indicator Gen 1 -> Gen 2 */}
-                <div className="flex flex-col items-center">
-                  <div className="w-px h-3 bg-zinc-300" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-zinc-900 shadow-xs" />
-                  <div className="w-px h-3 bg-zinc-300" />
-                </div>
-
-                {/* Generasi 2: Anak-anak (Ibunda Asmara, Bagas, Kenzo) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 w-full max-w-2xl">
-                  {/* Anak 1 (Ibunda Asmara) + Pasangan (Arya) */}
-                  <div className="p-3 bg-white border-2 border-zinc-900 rounded-md shadow-xs text-left relative">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[8px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-blue-100 text-blue-800">
-                        ANAK SULUNG
-                      </span>
-                      <span className="text-[11px]" title="Menikah">💍</span>
-                    </div>
-                    <div className="font-black text-xs text-zinc-900">Ibunda Asmara</div>
-                    <div className="text-[11px] font-semibold text-zinc-600 truncate">+ Arya Pratama</div>
-                    <div className="text-[9px] font-mono text-zinc-400 mt-0.5">1950 • Orang Tua Cucu Mbah Wiro</div>
-                  </div>
-
-                  {/* Anak 2: Bagas */}
-                  <div className="p-3 bg-zinc-50 border border-zinc-300 rounded-md text-left">
-                    <span className="text-[8px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
-                      ANAK KE-2
-                    </span>
-                    <div className="font-bold text-xs text-zinc-900 mt-1">Bagas</div>
-                    <div className="text-[9px] font-mono text-zinc-400">1953 — Yogyakarta</div>
-                  </div>
-
-                  {/* Anak 3: Kenzo */}
-                  <div className="p-3 bg-zinc-50 border border-zinc-300 rounded-md text-left">
-                    <span className="text-[8px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-purple-100 text-purple-800">
-                      ANAK BUNGSU
-                    </span>
-                    <div className="font-bold text-xs text-zinc-900 mt-1">Kenzo</div>
-                    <div className="text-[9px] font-mono text-zinc-400">1957 — Jakarta</div>
-                  </div>
-                </div>
-
-                {/* Knot Indicator Gen 2 -> Gen 3 (Cucu-Cucu Mbah Wiro) */}
-                <div className="flex flex-col items-center pt-1">
-                  <div className="w-px h-3 bg-zinc-300" />
-                  <div className="flex items-center gap-1.5 text-[9px] font-mono font-bold text-zinc-600 uppercase bg-zinc-100 px-3 py-0.5 rounded-full border border-zinc-200">
-                    <span>⚡ GENERASI 3: CUCU-CUCU MBAH WIRO (DILAHIRKAN OLEH IBUNDA ASMARA & ARYA)</span>
-                  </div>
-                  <div className="w-px h-3 bg-zinc-300" />
-                </div>
-
-                {/* Generasi 3: Cucu-cucu Mbah Wiro (Mix 1 Suku Kata, 2 Suku Kata, dan 5 Suku Kata Nama) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-2xl">
-                  {/* Cucu 1: 1 Suku Kata ("El") */}
-                  <div className="p-3 bg-white border border-blue-200 rounded-md text-left shadow-2xs hover:border-blue-400 transition-colors">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[8px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-blue-50 text-blue-700">
-                        CUCU MBAH WIRO • 1 SUKU KATA
-                      </span>
-                      <span className="text-[9px] font-mono text-zinc-400">Gen-3</span>
-                    </div>
-                    <div className="font-black text-sm text-zinc-900 mt-1">El</div>
-                    <div className="text-[9px] font-mono text-zinc-400">Kelahiran 1978 • Jakarta</div>
-                  </div>
-
-                  {/* Cucu 2: 2 Suku Kata / 2 Kata ("Nayla Kirana") */}
-                  <div className="p-3 bg-white border border-emerald-200 rounded-md text-left shadow-2xs hover:border-emerald-400 transition-colors">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[8px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700">
-                        CUCU MBAH WIRO • 2 SUKU KATA / 2 KATA
-                      </span>
-                      <span className="text-[9px] font-mono text-zinc-400">Gen-3</span>
-                    </div>
-                    <div className="font-bold text-xs text-zinc-900 mt-1">Nayla Kirana</div>
-                    <div className="text-[9px] font-mono text-zinc-400">Kelahiran 1982 • Bandung</div>
-                  </div>
-
-                  {/* Cucu 3: 5 Suku Kata / 5 Kata Nama ("Muhammad Al Fatih Daniswara Putra") */}
-                  <div className="p-3 bg-white border border-purple-200 rounded-md text-left shadow-2xs hover:border-purple-400 transition-colors">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[8px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-purple-50 text-purple-700">
-                        CUCU MBAH WIRO • 5 KATA NAMA (PANJANG)
-                      </span>
-                      <span className="text-[9px] font-mono text-zinc-400">Gen-3</span>
-                    </div>
-                    <div className="font-bold text-xs text-zinc-900 mt-1 leading-snug break-words" title="Muhammad Al Fatih Daniswara Putra">
-                      Muhammad Al Fatih Daniswara Putra
-                    </div>
-                    <div className="text-[9px] font-mono text-zinc-400 mt-0.5">Kelahiran 1986 • Surabaya</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 3 Core Value Pillars */}
-        <section className="px-6 py-16 bg-white border-y border-zinc-200">
-          <div className="max-w-5xl mx-auto">
-            <div className="text-center max-w-xl mx-auto mb-12">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                STANDAR ARSITEKTUR DIGITAL KELUARGA
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 tracking-tight uppercase">
-                Mengapa Memilih Silsilah Keluarga?
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Feature 1 */}
-              <div className="p-6 rounded-lg border border-zinc-200 bg-zinc-50/50 space-y-3">
-                <div className="w-10 h-10 rounded bg-zinc-900 text-[#f7e043] flex items-center justify-center font-bold">
-                  <Layers className="w-5 h-5" />
-                </div>
-                <h3 className="font-bold text-zinc-900 text-base uppercase font-mono">
-                  1. Tampilan Bersih & Mudah Dipahami
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Setiap generasi dan cabang keluarga langsung menempati posisi yang ideal. Hubungan silsilah dari kakek-nenek hingga anak-cucu dapat dipahami dengan jelas hanya dalam sekali pandang.
-                </p>
-              </div>
-
-              {/* Feature 2 */}
-              <div className="p-6 rounded-lg border border-zinc-200 bg-zinc-50/50 space-y-3">
-                <div className="w-10 h-10 rounded bg-zinc-900 text-[#f7e043] flex items-center justify-center font-bold">
-                  <Shield className="w-5 h-5" />
-                </div>
-                <h3 className="font-bold text-zinc-900 text-base uppercase font-mono">
-                  2. Kolaborasi Aman Dua Lapis
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Kerabat dapat mendaftarkan keluarga kecilnya sendiri, namun perubahan data leluhur utama wajib melalui persetujuan Admin Utama (*Handover Proposal*). Data asli keluarga aman terlindungi.
-                </p>
-              </div>
-
-              {/* Feature 3 */}
-              <div className="p-6 rounded-lg border border-zinc-200 bg-zinc-50/50 space-y-3">
-                <div className="w-10 h-10 rounded bg-zinc-900 text-[#f7e043] flex items-center justify-center font-bold">
-                  <Lock className="w-5 h-5" />
-                </div>
-                <h3 className="font-bold text-zinc-900 text-base uppercase font-mono">
-                  3. Privasi Tertutup & Ekspor Mandiri
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Silsilah Anda sepenuhnya privat dan hanya bisa dilihat oleh anggota terundang. Kapan pun siap, ekspor silsilah ke format gambar PNG kualitas tinggi (2x) atau dokumen HTML mandiri yang bisa dibuka tanpa internet.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 3 Simple Steps Section (SEO-friendly structured content) */}
-        <section className="px-6 py-16 bg-[#fafafa] border-b border-zinc-200">
-          <div className="max-w-5xl mx-auto">
-            <div className="text-center max-w-xl mx-auto mb-12">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                PANDUAN PRAKTIS
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 tracking-tight uppercase">
-                3 Langkah Mudah Memulai Silsilah Keluarga
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="p-6 rounded-lg border border-zinc-200 bg-white space-y-2 shadow-2xs">
-                <span className="text-2xl font-mono font-black text-[#f7e043] bg-zinc-900 w-9 h-9 rounded-full flex items-center justify-center">
-                  1
-                </span>
-                <h3 className="font-bold text-zinc-900 text-sm uppercase pt-1">
-                  Buat Pohon & Tentukan Leluhur
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Daftar gratis dalam hitungan detik. Masukkan nama kakek-nenek atau tetua sebagai simpul awal pohon keluarga Anda.
-                </p>
-              </div>
-
-              <div className="p-6 rounded-lg border border-zinc-200 bg-white space-y-2 shadow-2xs">
-                <span className="text-2xl font-mono font-black text-[#f7e043] bg-zinc-900 w-9 h-9 rounded-full flex items-center justify-center">
-                  2
-                </span>
-                <h3 className="font-bold text-zinc-900 text-sm uppercase pt-1">
-                  Tambahkan Anak & Pasangan
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Klik tombol tambah pasangan atau anak di setiap simpul keluarga. Algoritma cerdas otomatis menata posisi pohon secara simetris dan rapi.
-                </p>
-              </div>
-
-              <div className="p-6 rounded-lg border border-zinc-200 bg-white space-y-2 shadow-2xs">
-                <span className="text-2xl font-mono font-black text-[#f7e043] bg-zinc-900 w-9 h-9 rounded-full flex items-center justify-center">
-                  3
-                </span>
-                <h3 className="font-bold text-zinc-900 text-sm uppercase pt-1">
-                  Undang Kerabat & Kolaborasi
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Bagikan tautan undangan privat via WhatsApp. Kerabat dapat langsung melihat atau melengkapi data anak-cucu keluarga mereka sendiri.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* SEO FAQ Section */}
-        <section className="px-6 py-16 bg-white border-b border-zinc-200">
-          <div className="max-w-4xl mx-auto space-y-8">
-            <div className="text-center max-w-xl mx-auto">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 block mb-1">
-                TANYA JAWAB
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 tracking-tight uppercase">
-                Pertanyaan yang Sering Diajukan (FAQ)
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="p-5 rounded-lg border border-zinc-200 bg-zinc-50/60 space-y-2">
-                <h3 className="font-bold text-xs sm:text-sm text-zinc-900">
-                  Apakah aplikasi silsilah keluarga ini gratis digunakan?
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Ya, sepenuhnya gratis untuk sandbox hingga 30 anggota keluarga. Anda bisa langsung membuat akun, menyusun pohon keluarga, dan mengundang kerabat tanpa dipungut biaya.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-lg border border-zinc-200 bg-zinc-50/60 space-y-2">
-                <h3 className="font-bold text-xs sm:text-sm text-zinc-900">
-                  Apakah data silsilah keluarga saya aman & privat?
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Sangat aman. Pohon keluarga Anda bersifat tertutup (private by default) dan hanya dapat dilihat atau diedit oleh anggota keluarga yang Anda berikan tautan undangan resmi.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-lg border border-zinc-200 bg-zinc-50/60 space-y-2">
-                <h3 className="font-bold text-xs sm:text-sm text-zinc-900">
-                  Bagaimana cara mengajak saudara mengisi data keluarganya?
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Cukup kirimkan tautan kolaborator dari menu Pengaturan Pohon. Kerabat dapat mendaftar dan mengajukan penambahan anak/pasangan dengan persetujuan (*approval*) dari Anda.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-lg border border-zinc-200 bg-zinc-50/60 space-y-2">
-                <h3 className="font-bold text-xs sm:text-sm text-zinc-900">
-                  Apakah silsilah keluarga bisa diunduh atau dicetak?
-                </h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Bisa. Anda dapat mengekspor bagan pohon silsilah ke gambar beresolusi tinggi (PNG 2x) siap cetak, atau menyimpannya sebagai file dokumen mandiri yang bisa dibuka secara offline.
-                </p>
-              </div>
-            </div>
-
-            <div className="text-center pt-2">
-              <button
-                type="button"
-                onClick={onOpenAboutFaq}
-                className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-zinc-700 hover:text-black underline uppercase"
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>Lihat Panduan Lengkap, Matriks Hak Akses & FAQ</span>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Seksi Paket Layanan & Harga (Pricing) */}
-        <section id="harga" className="px-6 py-20 bg-white border-b border-zinc-200">
-          <div className="max-w-6xl mx-auto space-y-12">
-            <div className="text-center max-w-2xl mx-auto space-y-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase bg-[#f7e043] text-black border border-yellow-400 shadow-2xs">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>PILIHAN PAKET & INVESTASI WARISAN</span>
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-black text-zinc-900 tracking-tight uppercase">
-                Transparan, Fleksibel, & Terjangkau
-              </h2>
-              <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
-                Pilih paket yang paling tepat untuk merawat silsilah keluarga besar Anda. Seluruh data keluarga dijamin aman, privat, dan terenkripsi.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
-              {/* 1. Paket Dasar (Gratis) */}
-              <div className="flex flex-col justify-between p-6 sm:p-8 rounded-xl border border-zinc-200 bg-zinc-50/60 hover:bg-white hover:border-zinc-400 transition-all shadow-2xs">
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded bg-zinc-200 text-zinc-700">
-                      PAKET DASAR
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-400 font-semibold">
-                      GRATIS SELAMANYA
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-black text-zinc-900 uppercase">
-                    Dasar
-                  </h3>
-                  <p className="text-xs text-zinc-500 mt-1 mb-6 leading-relaxed">
-                    Cocok untuk keluarga inti yang baru mulai mendokumentasikan pohon silsilah.
-                  </p>
-
-                  <div className="mb-6">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-3xl sm:text-4xl font-black text-zinc-900 font-mono">
-                        Rp 0
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono text-zinc-400 block mt-1">
-                      Akses selamanya tanpa biaya bulanan
-                    </span>
-                  </div>
-
-                  <div className="space-y-3 pt-6 border-t border-zinc-200/80 text-xs">
-                    <div className="flex items-start gap-2.5 text-zinc-700">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span><strong>Maks. 30 anggota</strong> keluarga per pohon</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-700">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span><strong>1 semesta</strong> silsilah keluarga</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-700">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>Kolaborasi dasar (1 kolaborator)</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-700">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>Bagan silsilah visual interaktif & responsif</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-700">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>Akses privat selamanya</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-8">
-                  <button
-                    type="button"
-                    onClick={() => onOpenAuth(true)}
-                    className="w-full py-3 px-4 rounded-lg bg-zinc-900 hover:bg-black text-white font-mono text-xs font-bold uppercase tracking-wider transition-all shadow-xs"
-                  >
-                    Mulai Gratis Sekarang
-                  </button>
-                </div>
-              </div>
-
-              {/* 2. Paket Keluarga Besar (Populer) */}
-              <div className="relative flex flex-col justify-between p-6 sm:p-8 rounded-xl border-2 border-zinc-900 bg-white shadow-xl ring-2 ring-[#f7e043]">
-                {/* Popular Badge */}
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#f7e043] text-black font-mono font-black text-[10px] tracking-wider uppercase px-3 py-1 rounded-full border border-yellow-500 shadow-xs flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" />
-                  <span>PALING POPULER</span>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-4 mt-1">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded bg-zinc-900 text-[#f7e043]">
-                      KELUARGA BESAR
-                    </span>
-                    <span className="text-[10px] font-mono text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                      HEMAT TAHUNAN
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-black text-zinc-900 uppercase">
-                    Keluarga Besar
-                  </h3>
-                  <p className="text-xs text-zinc-500 mt-1 mb-6 leading-relaxed">
-                    Pilihan ideal untuk keluarga besar multi-generasi dengan kerabat yang banyak.
-                  </p>
-
-                  <div className="mb-6">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-3xl sm:text-4xl font-black text-zinc-900 font-mono">
-                        Rp 67.000
-                      </span>
-                      <span className="text-xs font-mono text-zinc-500 font-bold">
-                        / tahun
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono text-zinc-500 block mt-1">
-                      Setara hanya Rp 5.580 / bulan
-                    </span>
-                  </div>
-
-                  <div className="space-y-3 pt-6 border-t border-zinc-200 text-xs">
-                    <div className="flex items-start gap-2.5 text-zinc-800">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span><strong>Maks. 100 anggota</strong> tiap semesta</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-800">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>Hingga <strong>2 semesta silsilah</strong> keluarga</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-800">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>Kolaborator <strong>maks. 3 orang</strong></span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-800">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span><strong>Ekspor bagan resolusi tinggi</strong> (PNG 2x & HTML)</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-800">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>Alur usulan & persetujuan perubahan aman</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-8">
-                  <button
-                    type="button"
-                    onClick={() => onOpenAuth(true)}
-                    className="w-full py-3.5 px-4 rounded-lg bg-[#f7e043] hover:bg-yellow-400 text-black font-mono text-xs font-black uppercase tracking-wider transition-all shadow-md active:scale-98 cursor-pointer"
-                  >
-                    Pilih Paket Keluarga Besar
-                  </button>
-                </div>
-              </div>
-
-              {/* 3. Paket Dinasti (Terlengkap) */}
-              <div className="flex flex-col justify-between p-6 sm:p-8 rounded-xl border border-zinc-300 bg-zinc-900 text-white hover:border-zinc-500 transition-all shadow-md">
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded bg-zinc-800 text-yellow-400 border border-zinc-700">
-                      PAKET DINASTI
-                    </span>
-                    <span className="text-[10px] font-mono text-zinc-400 font-semibold">
-                      TERLENGKAP • VIP
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-black text-white uppercase">
-                    Dinasti
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-1 mb-6 leading-relaxed">
-                    Solusi komprehensif trah leluhur besar, marga, atau keturunan turun-temurun.
-                  </p>
-
-                  <div className="mb-6">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-3xl sm:text-4xl font-black text-white font-mono">
-                        Rp 99.000
-                      </span>
-                      <span className="text-xs font-mono text-zinc-400 font-bold">
-                        / tahun
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono text-zinc-400 block mt-1">
-                      Setara hanya Rp 8.250 / bulan
-                    </span>
-                  </div>
-
-                  <div className="space-y-3 pt-6 border-t border-zinc-800 text-xs">
-                    <div className="flex items-start gap-2.5 text-zinc-200">
-                      <CheckCircle2 className="w-4 h-4 text-[#f7e043] shrink-0 mt-0.5" />
-                      <span><strong>Maks. 200 anggota</strong> tiap semesta</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-200">
-                      <CheckCircle2 className="w-4 h-4 text-[#f7e043] shrink-0 mt-0.5" />
-                      <span>Hingga <strong>4 semesta silsilah</strong> keluarga</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-200">
-                      <CheckCircle2 className="w-4 h-4 text-[#f7e043] shrink-0 mt-0.5" />
-                      <span>Kolaborator <strong>maks. 5 orang</strong></span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-200">
-                      <CheckCircle2 className="w-4 h-4 text-[#f7e043] shrink-0 mt-0.5" />
-                      <span><strong>Dukungan pelanggan prioritas</strong> (CS VIP)</span>
-                    </div>
-                    <div className="flex items-start gap-2.5 text-zinc-200">
-                      <CheckCircle2 className="w-4 h-4 text-[#f7e043] shrink-0 mt-0.5" />
-                      <span>Ekspor cetak resolusi tinggi tanpa batas</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-8">
-                  <button
-                    type="button"
-                    onClick={() => onOpenAuth(true)}
-                    className="w-full py-3 px-4 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-mono text-xs font-bold uppercase tracking-wider transition-all border border-zinc-700 cursor-pointer"
-                  >
-                    Pilih Paket Dinasti
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Trust & Guarantee Banner */}
-            <div className="p-4 sm:p-5 rounded-lg border border-zinc-200 bg-zinc-50/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-zinc-600">
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-zinc-800 shrink-0" />
-                <span>Pembayaran Resmi & Berizin Bank Indonesia via Duitku</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-                <span>Keanggotaan langsung aktif otomatis setelah verifikasi</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-zinc-800 shrink-0" />
-                <span>Garansi privasi 100% — Tanpa Iklan</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* CTA Banner */}
-        <section className="px-6 py-16 bg-zinc-900 text-white text-center">
-          <div className="max-w-3xl mx-auto space-y-5">
-            <h2 className="text-2xl sm:text-4xl font-black tracking-tight uppercase">
-              Mulai Susun Warisan Silsilah Keluarga Anda Hari Ini
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto leading-relaxed">
-              Gratis, tanpa instalasi aplikasi rumit, dan dapat diakses bersama seluruh kerabat langsung dari browser HP maupun laptop.
-            </p>
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => onOpenAuth(true)}
-                className="px-8 py-3.5 bg-[#f7e043] hover:bg-yellow-400 text-black font-mono text-xs sm:text-sm font-black uppercase tracking-wider rounded-md transition-all shadow-md"
-              >
-                Daftar & Buat Silsilah Pertama
-              </button>
-            </div>
-          </div>
-        </section>
       </main>
 
-      {/* Footer */}
-      <footer className="px-6 py-12 bg-zinc-50 border-t border-zinc-200 text-xs text-zinc-600 font-mono">
-        <div className="max-w-6xl mx-auto space-y-8">
-          {/* Main Footer Row: Brand, Links, & Official Support */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Col 1: Brand & Kepatuhan */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5">
-                <img src={logoApp} alt="Logo Silsilah" className="w-7 h-7 object-contain" />
-                <span className="font-black text-zinc-900 text-sm uppercase tracking-tight font-sans">
-                  Silsilah Keluarga Indonesia
-                </span>
-              </div>
-              <p className="text-xs text-zinc-500 leading-relaxed font-sans">
-                Platform digital modern untuk merawat, memvisualisasikan, dan mendokumentasikan silsilah pohon keluarga besar secara privat dan aman lintas generasi.
-              </p>
-              <div className="p-3 rounded bg-amber-50/90 border border-amber-200 text-[11px] text-amber-900 leading-snug">
-                <span className="font-bold">⚡ Informasi Produk:</span> Produk digital keanggotaan langsung aktif setelah pembayaran terverifikasi secara otomatis.
-              </div>
-            </div>
+      {/* SECTION 1: KEUNGGULAN UTAMA */}
+      <section
+        id="pilar"
+        className="mx-auto max-w-[1376px] border-x border-[#171D22]/15 bg-[#F5F2EB] px-4 py-14 sm:px-8 lg:px-14 lg:py-20"
+      >
+        <div className="mb-10 flex flex-col justify-between gap-4 border-b border-[#171D22] pb-6 md:flex-row md:items-end">
+          <h2 className="font-display m-0 max-w-2xl text-2xl font-bold uppercase tracking-[-0.015em] text-[#171D22] sm:text-3xl lg:text-4xl">
+            Mudah Disusun, Aman Dikelola Bersama
+          </h2>
+          <p className="font-body m-0 max-w-md text-sm leading-relaxed text-[#4A5259]">
+            Dirancang untuk keluarga besar Indonesia agar silsilah lintas generasi tetap rapi, jelas dibaca semua usia, dan terjaga selamanya.
+          </p>
+        </div>
 
-            {/* Col 2: Kontak Support Resmi */}
-            <div className="space-y-3">
-              <h4 className="font-bold text-zinc-900 uppercase text-xs tracking-wider">
-                Layanan Pelanggan Resmi
-              </h4>
-              <div className="space-y-2.5 text-xs">
-                <div className="flex items-start gap-2">
-                  <Mail className="w-3.5 h-3.5 text-zinc-500 mt-0.5 shrink-0" />
-                  <div>
-                    <div className="text-[10px] text-zinc-400 uppercase">Email Support:</div>
-                    <a
-                      href="mailto:support@silsilahkeluarga.id"
-                      className="font-bold text-zinc-800 hover:text-black underline"
-                    >
-                      support@silsilahkeluarga.id
-                    </a>
+        <div className="divide-y divide-[#171D22]/20 rounded-[6px] border-[1.25px] border-[#171D22] bg-[#FCFBF7]">
+          {PILLARS.map((pillar) => {
+            const Icon = pillar.icon;
+            return (
+              <article
+                key={pillar.id}
+                className="flex flex-col gap-3.5 p-5 sm:p-7 lg:flex-row lg:items-center lg:gap-8"
+              >
+                <div className="flex items-start gap-3.5 lg:w-[44%] lg:shrink-0 lg:items-center">
+                  <span
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] border border-[#171D22]/20 bg-[#F5F2EB]"
+                    style={{ color: pillar.accent }}
+                  >
+                    <Icon className="h-5 w-5 stroke-[2]" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-display m-0 text-lg sm:text-xl font-bold leading-snug text-[#171D22]">
+                      {pillar.title}
+                    </h3>
+                    <span className="font-display mt-1 inline-block rounded-[4px] border border-[#171D22]/15 bg-[#F5F2EB] px-2 py-0.5 text-[11px] font-semibold text-[#4A5259]">
+                      {pillar.spec}
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2">
-                  <Phone className="w-3.5 h-3.5 text-zinc-500 mt-0.5 shrink-0" />
-                  <div>
-                    <div className="text-[10px] text-zinc-400 uppercase">WhatsApp / Telepon CS:</div>
-                    <a
-                      href="https://wa.me/6281328219697"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-bold text-zinc-800 hover:text-black underline"
-                    >
-                      0813 2821 9697
-                    </a>
-                  </div>
-                </div>
+                <p className="font-body m-0 flex-1 text-sm leading-relaxed text-[#4A5259]">
+                  {pillar.description}
+                </p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
 
-                <div className="flex items-start gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-zinc-500 mt-0.5 shrink-0" />
+      {/* SECTION 2: PANDUAN MEMULAI & HAK AKSES DUA LAPIS */}
+      <section
+        id="panduan"
+        className="mx-auto max-w-[1376px] border-x border-t border-[#171D22]/15 bg-[#EDE8DC]/60 px-4 py-14 sm:px-8 lg:px-14 lg:py-20"
+      >
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
+          {/* Left 5 cols: 3 Langkah Memulai */}
+          <div className="lg:col-span-5">
+            <h2 className="font-display mb-3 text-2xl font-bold uppercase tracking-[-0.015em] text-[#171D22] sm:text-3xl">
+              Mulai dalam 3 Langkah Sederhana
+            </h2>
+            <p className="font-body mb-7 text-sm leading-relaxed text-[#4A5259]">
+              Dari nol hingga siap dibagikan ke grup keluarga dalam hitungan menit, tanpa perlu pasang aplikasi tambahan.
+            </p>
+
+            <ol className="space-y-4">
+              {START_STEPS.map((item) => (
+                <li
+                  key={item.step}
+                  className="flex gap-4 rounded-[6px] border border-[#171D22]/30 bg-[#FCFBF7] p-4"
+                >
+                  <span className="font-display tabular-nums flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] border border-[#171D22] bg-[#F5F2EB] text-sm font-bold text-[#171D22]">
+                    {item.step}
+                  </span>
                   <div>
-                    <div className="text-[10px] text-zinc-400 uppercase">Alamat Usaha:</div>
-                    <p className="text-zinc-700 leading-snug font-sans text-xs">
-                      Apt. Sentra Timur Residence O19 12B, Jl. Sentra Primer Timur, Cakung, Jakarta Timur. 13950, Indonesia
+                    <h3 className="font-display mb-1 text-base font-bold text-[#171D22]">
+                      {item.title}
+                    </h3>
+                    <p className="font-body m-0 text-xs leading-relaxed text-[#4A5259] sm:text-sm">
+                      {item.body}
                     </p>
                   </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Col 3: Pembayaran & Navigasi */}
-            <div className="space-y-3">
-              <h4 className="font-bold text-zinc-900 uppercase text-xs tracking-wider">
-                Metode Pembayaran Resmi
-              </h4>
-              <p className="text-xs text-zinc-500 leading-relaxed font-sans">
-                Didukung oleh <strong>Duitku Payment Gateway</strong> — Berlisensi resmi & diawasi oleh <strong>Bank Indonesia</strong>.
-              </p>
-              <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-zinc-600 pt-1">
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">QRIS</span>
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">GoPay</span>
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">OVO</span>
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">DANA</span>
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">ShopeePay</span>
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">BCA VA</span>
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">Mandiri VA</span>
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">BNI VA</span>
-                <span className="px-2 py-1 bg-white border border-zinc-300 rounded font-bold">BRI VA</span>
-              </div>
-
-              <div className="pt-2 flex flex-wrap gap-3 text-[11px]">
-                <a href="#harga" className="hover:text-zinc-900 underline">
-                  Paket & Harga
-                </a>
-                <button type="button" onClick={onOpenAboutFaq} className="hover:text-zinc-900 underline cursor-pointer">
-                  Matriks Hak Akses & FAQ
-                </button>
-                <button type="button" onClick={() => onOpenAuth(false)} className="hover:text-zinc-900 underline cursor-pointer">
-                  Masuk ke Akun
-                </button>
-              </div>
-
-              {/* Compliance & Policy Links (Duitku Sandbox Verified) */}
-              <div className="pt-3 border-t border-zinc-200/80 flex flex-col gap-1.5 text-[11px]">
-                <div className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider">
-                  Kepatuhan & Kebijakan Resmi:
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setComplianceModal({ isOpen: true, tab: 'refund' })}
-                  className="text-left text-zinc-700 hover:text-black hover:underline cursor-pointer flex items-center gap-1.5 group"
-                >
-                  <span className="text-amber-600 group-hover:scale-110 transition-transform">⚖️</span>
-                  <span>Kebijakan Pengembalian Dana (Refund)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setComplianceModal({ isOpen: true, tab: 'privacy' })}
-                  className="text-left text-zinc-700 hover:text-black hover:underline cursor-pointer flex items-center gap-1.5 group"
-                >
-                  <span className="text-emerald-600 group-hover:scale-110 transition-transform">🔒</span>
-                  <span>Kebijakan Privasi</span>
-                </button>
-              </div>
-            </div>
+                </li>
+              ))}
+            </ol>
           </div>
 
-          {/* Bottom Copyright */}
-          <div className="pt-6 border-t border-zinc-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-zinc-400 text-[11px]">
+          {/* Right 7 cols: Pembagian Peran Interaktif */}
+          <div
+            id="hak-akses"
+            className="rounded-[6px] border-[1.25px] border-[#171D22] bg-[#FCFBF7] p-5 sm:p-8 lg:col-span-7"
+          >
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#171D22]/20 pb-4">
+              <div>
+                <h3 className="font-display text-xl font-bold text-[#171D22]">
+                  Pembagian Peran &amp; Hak Akses
+                </h3>
+                <p className="font-body mt-0.5 text-xs text-[#4A5259]">
+                  Pilih tiap peran untuk melihat batasan kewenangan anggota keluarga yang Anda undang.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#15803D]/35 bg-[#F5F2EB] px-3 py-1 text-xs font-semibold text-[#15803D]">
+                <Lock className="h-3.5 w-3.5" />
+                Dengan Persetujuan Admin
+              </span>
+            </div>
+
+            <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Pilih peran hak akses">
+              {ROLES_MATRIX.map((role) => {
+                const isActive = role.key === activeRoleKey;
+                const Icon = role.icon;
+                return (
+                  <button
+                    key={role.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveRoleKey(role.key)}
+                    className={`font-display inline-flex items-center gap-2 rounded-[5px] border px-3.5 py-2 text-sm font-medium transition cursor-pointer ${
+                      isActive
+                        ? 'border-[#171D22] bg-[#171D22] text-[#FCFBF7]'
+                        : 'border-[#171D22]/25 bg-[#F5F2EB] text-[#171D22] hover:bg-[#EDE8DC]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{role.badge}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="border-t border-[#171D22]/20 pt-5 transition-all duration-200">
+              <div className="mb-4 flex items-center gap-3">
+                <span
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] text-[#FCFBF7]"
+                  style={{ backgroundColor: activeRole.badgeColor }}
+                >
+                  <activeRole.icon className="h-4 w-4" />
+                </span>
+                <div>
+                  <h4 className="font-display text-base font-bold text-[#171D22]">
+                    {activeRole.badge}
+                  </h4>
+                  <p className="font-body text-xs text-[#4A5259]">{activeRole.summary}</p>
+                </div>
+              </div>
+
+              <ul className="space-y-2.5">
+                {activeRole.permissions.map((perm) => (
+                  <li key={perm} className="flex items-start gap-2.5 text-sm text-[#171D22]">
+                    <Check
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                      style={{ color: activeRole.badgeColor }}
+                    />
+                    <span className="font-body leading-relaxed">{perm}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-2">
+              <span className="font-body text-xs text-[#4A5259]">
+                Ingin tahu cara menjaga urutan keluarga agar tidak tertukar?
+              </span>
+              <button
+                type="button"
+                onClick={() => onOpenAboutFaq?.()}
+                className="font-display inline-flex items-center gap-1.5 text-sm font-semibold text-[#B95629] hover:text-[#9E4720] transition cursor-pointer"
+              >
+                <span>Lihat Panduan &amp; Tanya Jawab</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 3: PAKET & HARGA RESMI */}
+      <section
+        id="harga"
+        className="mx-auto max-w-[1376px] border-x border-t border-[#171D22]/15 bg-[#F5F2EB] px-4 py-14 sm:px-8 lg:px-14 lg:py-20"
+      >
+        <div className="mb-10 flex flex-col justify-between gap-4 border-b border-[#171D22] pb-6 md:flex-row md:items-end">
+          <div>
+            <h2 className="font-display m-0 text-2xl font-bold uppercase tracking-[-0.015em] text-[#171D22] sm:text-3xl lg:text-4xl">
+              Pilih Kapasitas Sesuai Besar Keluarga
+            </h2>
+            <p className="font-body mt-2 max-w-xl text-sm leading-relaxed text-[#4A5259]">
+              Mulai gratis tanpa batas waktu. Tingkatkan kapasitas sekali bayar per tahun saat silsilah berkembang—tanpa perpanjangan otomatis.
+            </p>
+          </div>
+          <div className="font-body inline-flex items-center gap-2 rounded-[5px] border border-[#171D22]/25 bg-[#FCFBF7] px-3.5 py-2 text-xs text-[#171D22]">
+            <FileCheck2 className="h-4 w-4 text-[#15803D]" />
+            <span>Semua paket termasuk unduh gambar cetak &amp; arsip offline</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {PRICING_TIERS.map((tier) => (
+            <div
+              key={tier.id}
+              className={`relative flex flex-col justify-between rounded-[6px] p-6 sm:p-7 transition ${
+                tier.highlighted
+                  ? 'border-[2px] border-[#171D22] bg-[#FCFBF7] shadow-[0_12px_28px_-12px_rgba(23,29,34,0.18)]'
+                  : 'border-[1.25px] border-[#171D22]/60 bg-[#FCFBF7]'
+              }`}
+            >
+              <div>
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <h3 className="font-display text-xl font-bold text-[#171D22]">{tier.name}</h3>
+                  {tier.badge && (
+                    <span className="font-display rounded-full bg-[#B95629] px-3 py-1 text-[11px] font-bold tracking-[0.04em] text-[#FCFBF7]">
+                      {tier.badge}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mb-3 flex items-baseline gap-2 border-b border-[#171D22]/15 pb-4">
+                  <span className="font-display tabular-nums text-3xl font-bold text-[#171D22] sm:text-4xl">
+                    {tier.price}
+                  </span>
+                  <span className="font-body text-xs text-[#4A5259]">{tier.period}</span>
+                </div>
+
+                <p className="font-body mb-5 text-sm leading-relaxed text-[#4A5259]">
+                  {tier.description}
+                </p>
+
+                <ul className="mb-7 space-y-2.5">
+                  {tier.specs.map((spec) => (
+                    <li key={spec} className="flex items-start gap-2.5 text-sm text-[#171D22]">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
+                      <span className="font-body">{spec}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenAuth?.(true)}
+                className={`font-display flex w-full items-center justify-center gap-2 rounded-[5px] px-4 py-3 text-sm font-semibold transition cursor-pointer ${
+                  tier.highlighted
+                    ? 'bg-[#B95629] text-[#FCFBF7] hover:bg-[#9E4720]'
+                    : 'border-[1.5px] border-[#171D22] bg-[#F5F2EB] text-[#171D22] hover:bg-[#EDE8DC]'
+                }`}
+              >
+                <span>{tier.ctaText}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Duitku Official Trust Strip */}
+        <div className="mt-8 rounded-[6px] border border-[#171D22]/25 bg-[#FCFBF7] p-5">
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div>
-              Hak Cipta © 2026 Silsilah Keluarga Indonesia. Hak cipta dilindungi undang-undang.
+              <p className="font-display text-sm font-bold text-[#171D22]">
+                Pembayaran Aman &amp; Resmi via Duitku
+              </p>
+              <p className="font-body mt-0.5 text-xs text-[#4A5259]">
+                Paket langsung aktif otomatis dalam hitungan detik setelah pembayaran berhasil.
+              </p>
             </div>
-            <div className="flex items-center gap-3">
-              <span>Keamanan SSL 256-Bit</span>
-              <span>•</span>
-              <span>Duitku Sandbox Verified</span>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+              {PAYMENT_CHANNELS.map((ch) => (
+                <span
+                  key={ch}
+                  className="font-display flex items-center justify-center whitespace-nowrap rounded-[4px] border border-[#171D22]/20 bg-[#F5F2EB] px-2.5 py-1 text-[11px] font-semibold text-[#171D22]"
+                >
+                  {ch}
+                </span>
+              ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* SECTION 4: PERTANYAAN UMUM */}
+      <section
+        id="faq"
+        className="mx-auto max-w-[1376px] border-x border-t border-[#171D22]/15 bg-[#EDE8DC]/50 px-4 py-14 sm:px-8 lg:px-14 lg:py-20"
+      >
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <h2 className="font-display mb-3 text-2xl font-bold uppercase tracking-[-0.015em] text-[#171D22] sm:text-3xl">
+              Pertanyaan Umum &amp; Keamanan
+            </h2>
+            <p className="font-body mb-5 text-sm leading-relaxed text-[#4A5259]">
+              Transparansi privasi, hak akses keluarga, serta ketentuan paket layanan.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenAboutFaq?.()}
+              className="font-display inline-flex items-center gap-2 rounded-[5px] border-[1.5px] border-[#171D22] bg-[#FCFBF7] px-4 py-2.5 text-sm font-semibold text-[#171D22] transition hover:bg-[#EDE8DC] cursor-pointer"
+            >
+              <HelpCircle className="h-4 w-4 text-[#B95629]" />
+              <span>Pelajari Fitur &amp; Panduan Lengkap</span>
+            </button>
+          </div>
+
+          <div className="space-y-3 lg:col-span-8">
+            {LANDING_FAQS.map((item, idx) => {
+              const isOpen = openFaqIndex === idx;
+              return (
+                <div
+                  key={item.q}
+                  className="overflow-hidden rounded-[6px] border border-[#171D22]/30 bg-[#FCFBF7]"
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-[#F5F2EB]/60 cursor-pointer"
+                  >
+                    <span className="font-display text-sm font-bold text-[#171D22] sm:text-base">
+                      {item.q}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#4A5259] transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-[#B95629]' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="border-t border-[#171D22]/15 bg-[#FCFBF7] px-5 py-4">
+                      <p className="font-body m-0 text-sm leading-relaxed text-[#4A5259]">
+                        {item.a}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* FOOTER + KEBIJAKAN KEPATUHAN DUITKU */}
+      <footer className="mx-auto max-w-[1376px] border-x border-t-[1.5px] border-[#171D22] bg-[#171D22] px-4 py-12 text-[#F5F2EB] sm:px-8 lg:px-14">
+        <div className="grid grid-cols-1 gap-8 border-b border-[#F5F2EB]/15 pb-8 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <div className="mb-3 flex items-center gap-3">
+              <img
+                src="/assets/plates/brand-logo.png"
+                alt="Logo Silsilah Keluarga Indonesia"
+                className="h-9 w-9 rounded-full bg-[#F5F2EB] p-0.5 object-contain"
+              />
+              <span className="font-display text-lg font-bold text-[#FCFBF7]">
+                Silsilah Keluarga Indonesia
+              </span>
+            </div>
+            <p className="font-body max-w-sm text-xs leading-relaxed text-[#D4CEC3]">
+              Platform arsip silsilah keluarga privat untuk menjaga sejarah, hubungan darah, dan keakraban keluarga besar Indonesia.
+            </p>
+          </div>
+
+          <div className="space-y-2 text-xs text-[#D4CEC3] md:col-span-4">
+            <p className="font-display mb-2 text-xs font-bold uppercase tracking-[0.06em] text-[#FCFBF7]">
+              Dukungan Resmi &amp; Operasional
+            </p>
+            <div className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C85A2E]" />
+              <span>
+                Apt. Sentra Timur Residence O19 12B, Jl. Sentra Primer Timur, Cakung, Jakarta Timur 13950
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Mail className="h-3.5 w-3.5 shrink-0 text-[#C85A2E]" />
+              <a href="mailto:support@silsilahkeluarga.id" className="hover:text-[#FCFBF7] underline-offset-2 hover:underline">
+                support@silsilahkeluarga.id
+              </a>
+            </div>
+            <div className="flex items-center gap-2">
+              <Phone className="h-3.5 w-3.5 shrink-0 text-[#C85A2E]" />
+              <a
+                href="https://wa.me/6281328219697"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#FCFBF7] underline-offset-2 hover:underline"
+              >
+                WhatsApp CS: 0813 2821 9697
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-start gap-2.5 text-xs md:col-span-3">
+            <p className="font-display mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#FCFBF7]">
+              Kebijakan &amp; Kepatuhan
+            </p>
+            <button
+              type="button"
+              onClick={() => setComplianceModal({ open: true, tab: 'refund' })}
+              className="font-body text-[#D4CEC3] hover:text-[#FCFBF7] hover:underline cursor-pointer text-left"
+            >
+              Kebijakan Pengembalian Dana
+            </button>
+            <button
+              type="button"
+              onClick={() => setComplianceModal({ open: true, tab: 'privacy' })}
+              className="font-body text-[#D4CEC3] hover:text-[#FCFBF7] hover:underline cursor-pointer text-left"
+            >
+              Kebijakan Privasi &amp; Keamanan Data
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAboutFaq?.()}
+              className="font-body text-[#D4CEC3] hover:text-[#FCFBF7] hover:underline cursor-pointer text-left"
+            >
+              Tentang Aplikasi &amp; FAQ Lengkap
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-col items-start justify-between gap-3 text-[11.5px] text-[#A8A297] sm:flex-row sm:items-center">
+          <p className="m-0">
+            &copy; {new Date().getFullYear()} Silsilah Keluarga Indonesia (silsilahkeluarga.id). Seluruh hak cipta dilindungi.
+          </p>
+          <p className="m-0 inline-flex items-center gap-1.5">
+            <Users className="h-3.5 w-3.5 text-[#C85A2E]" />
+            <span>Dikelola privat untuk keluarga Indonesia</span>
+          </p>
         </div>
       </footer>
 
-      {/* Official Compliance Modal (Refund & Privacy) */}
       <ComplianceModal
-        isOpen={complianceModal.isOpen}
-        onClose={() => setComplianceModal((prev) => ({ ...prev, isOpen: false }))}
+        isOpen={complianceModal.open}
+        onClose={() => setComplianceModal((prev) => ({ ...prev, open: false }))}
         initialTab={complianceModal.tab}
       />
     </div>

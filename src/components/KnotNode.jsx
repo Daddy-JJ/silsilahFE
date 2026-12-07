@@ -3,122 +3,86 @@ import { Handle, Position } from '@xyflow/react';
 
 /**
  * KnotNode — Titik simpul virtual "Family Knot" untuk routing garis silsilah.
- *
- * Diletakkan di tengah garis horizontal antara dua pasangan (Ayah & Ibu).
- * - Sisi kiri menerima garis dari pasangan kiri (spouse-right -> knot-left)
- * - Sisi kanan meneruskan garis ke pasangan kanan (knot-right -> spouse-left)
- * - Sisi bawah mengalirkan garis silsilah ke anak-anak (knot-bottom -> child-top)
- *
- * Mendukung drag-and-drop mandiri sehingga posisi simpul bisa disesuaikan pengguna.
+ * Berbentuk lingkaran brass/amber kecil tempat bertemunya garis perkawinan Ayah + Ibu,
+ * lalu turun menjadi jalur orthogonal anak-anak mereka.
  */
-const KnotNode = ({ selected }) => {
+const HIDDEN_HANDLE_STYLE = {
+  width: 2,
+  height: 2,
+  background: 'transparent',
+  border: 'none',
+  opacity: 0,
+  pointerEvents: 'none',
+};
+
+const KnotNode = ({ selected, data }) => {
+  const isDimmed = Boolean(data?.isDimmed);
+
   return (
     <div
-      className={`group relative flex items-center justify-center cursor-grab active:cursor-grabbing select-none transition-transform hover:scale-125 ${
-        selected ? 'ring-2 ring-amber-900 ring-offset-2 scale-110' : ''
+      className={`group relative flex h-[24px] w-[24px] items-center justify-center rounded-full border-[1.5px] transition-all duration-150 ${
+        selected
+          ? 'scale-125 border-[var(--ws-accent,#0369A1)] bg-[#FEF3C7] shadow-md'
+          : 'border-[#F59E0B] bg-[#FFFFFF] shadow-xs hover:scale-110 hover:bg-[#FEF3C7]'
       }`}
       style={{
-        width: 24,
-        height: 24,
-        borderRadius: '50%',
-        background: '#fef3c7',
-        border: '2px solid #f59e0b',
-        boxShadow: '0 2px 5px rgba(245, 158, 11, 0.3)',
+        opacity: isDimmed ? 0.25 : 1,
+        transitionTimingFunction: 'var(--ease-atlas)',
       }}
-      title="Simpul Silsilah Keluarga (Klik & geser untuk mengatur posisi)"
+      title="Simpul Pernikahan (Bisa digeser)"
     >
-      <span className="text-[11px] leading-none pointer-events-none select-none">
-        💍
-      </span>
+      {/* Interlocking archival brass rings mark */}
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 16 16"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="pointer-events-none select-none"
+        aria-hidden="true"
+      >
+        <circle cx="6.2" cy="8.2" r="3.4" stroke="#B45309" strokeWidth="1.5" />
+        <circle cx="9.8" cy="7.8" r="3.4" stroke="#D97706" strokeWidth="1.5" />
+      </svg>
 
-      {/* Handle Kiri: Menerima/meneruskan garis pasangan dari kiri */}
       <Handle
         type="target"
         position={Position.Left}
         id="knot-left"
-        style={{
-          width: 2,
-          height: 2,
-          background: 'transparent',
-          border: 'none',
-          left: -1,
-          top: '50%',
-        }}
+        style={{ ...HIDDEN_HANDLE_STYLE, left: 0 }}
       />
       <Handle
         type="source"
         position={Position.Left}
         id="knot-left-src"
-        style={{
-          width: 2,
-          height: 2,
-          background: 'transparent',
-          border: 'none',
-          left: -1,
-          top: '50%',
-        }}
+        style={{ ...HIDDEN_HANDLE_STYLE, left: 0 }}
       />
-
-      {/* Handle Kanan: Meneruskan/menerima garis pasangan ke kanan */}
       <Handle
         type="source"
         position={Position.Right}
         id="knot-right"
-        style={{
-          width: 2,
-          height: 2,
-          background: 'transparent',
-          border: 'none',
-          right: -1,
-          top: '50%',
-        }}
+        style={{ ...HIDDEN_HANDLE_STYLE, right: 0 }}
       />
       <Handle
         type="target"
         position={Position.Right}
         id="knot-right-tgt"
-        style={{
-          width: 2,
-          height: 2,
-          background: 'transparent',
-          border: 'none',
-          right: -1,
-          top: '50%',
-        }}
+        style={{ ...HIDDEN_HANDLE_STYLE, right: 0 }}
       />
-
-      {/* Handle Atas */}
       <Handle
         type="target"
         position={Position.Top}
         id="knot-top"
-        style={{
-          width: 2,
-          height: 2,
-          background: 'transparent',
-          border: 'none',
-          top: -1,
-          left: '50%',
-        }}
+        style={{ ...HIDDEN_HANDLE_STYLE, top: 0 }}
       />
-
-      {/* Handle Bawah: Mengalirkan garis ke anak-anak */}
       <Handle
         type="source"
         position={Position.Bottom}
         id="knot-bottom"
-        style={{
-          width: 2,
-          height: 2,
-          background: 'transparent',
-          border: 'none',
-          bottom: -1,
-          left: '50%',
-        }}
+        style={{ ...HIDDEN_HANDLE_STYLE, bottom: 0 }}
       />
     </div>
   );
 };
 
 export default memo(KnotNode);
-

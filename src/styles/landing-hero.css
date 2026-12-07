@@ -1,0 +1,446 @@
+/* Exact comp measurements from .impeccable/build/scaffold/layout.css (1376x768) */
+.hero-comp-scope {
+  --r-nav-bar-x: 0.000%;
+  --r-nav-bar-y: 0.000%;
+  --r-nav-bar-w: 100.000%;
+  --r-nav-bar-h: 10.160%;
+
+  --r-brand-logo-x: 1.740%;
+  --r-brand-logo-y: 1.560%;
+  --r-brand-logo-w: 4.220%;
+  --r-brand-logo-h: 7.030%;
+
+  --r-brand-name-x: 6.250%;
+  --r-brand-name-y: 3.130%;
+  --r-brand-name-w: 22.530%;
+  --r-brand-name-h: 3.910%;
+
+  --r-privacy-pill-x: 29.220%;
+  --r-privacy-pill-y: 2.990%;
+  --r-privacy-pill-w: 11.050%;
+  --r-privacy-pill-h: 4.170%;
+
+  --r-nav-link-pricing-x: 59.740%;
+  --r-nav-link-pricing-y: 3.130%;
+  --r-nav-link-pricing-w: 10.030%;
+  --r-nav-link-pricing-h: 3.910%;
+
+  --r-nav-link-faq-x: 70.490%;
+  --r-nav-link-faq-y: 3.130%;
+  --r-nav-link-faq-w: 10.320%;
+  --r-nav-link-faq-h: 3.910%;
+
+  --r-nav-link-login-x: 81.540%;
+  --r-nav-link-login-y: 3.130%;
+  --r-nav-link-login-w: 5.380%;
+  --r-nav-link-login-h: 3.910%;
+
+  --r-nav-cta-x: 87.940%;
+  --r-nav-cta-y: 1.950%;
+  --r-nav-cta-w: 9.810%;
+  --r-nav-cta-h: 6.250%;
+
+  --r-left-margin-ruler-x: 0.000%;
+  --r-left-margin-ruler-y: 15.630%;
+  --r-left-margin-ruler-w: 3.340%;
+  --r-left-margin-ruler-h: 69.010%;
+
+  --r-hero-headline-x: 5.230%;
+  --r-hero-headline-y: 27.080%;
+  --r-hero-headline-w: 35.030%;
+  --r-hero-headline-h: 21.090%;
+
+  --r-hero-subcopy-x: 5.230%;
+  --r-hero-subcopy-y: 50.780%;
+  --r-hero-subcopy-w: 36.770%;
+  --r-hero-subcopy-h: 13.800%;
+
+  --r-hero-cta-primary-x: 5.520%;
+  --r-hero-cta-primary-y: 68.230%;
+  --r-hero-cta-primary-w: 19.770%;
+  --r-hero-cta-primary-h: 7.030%;
+
+  --r-hero-cta-secondary-x: 25.870%;
+  --r-hero-cta-secondary-y: 68.230%;
+  --r-hero-cta-secondary-w: 12.940%;
+  --r-hero-cta-secondary-h: 7.030%;
+
+  --r-paper-texture-x: 18.170%;
+  --r-paper-texture-y: 78.780%;
+  --r-paper-texture-w: 9.450%;
+  --r-paper-texture-h: 8.460%;
+
+  --r-sim-diagram-canvas-x: 43.900%;
+  --r-sim-diagram-canvas-y: 16.670%;
+  --r-sim-diagram-canvas-w: 52.910%;
+  --r-sim-diagram-canvas-h: 67.710%;
+
+  --r-bottom-index-strip-x: 17.440%;
+  --r-bottom-index-strip-y: 93.100%;
+  --r-bottom-index-strip-w: 65.120%;
+  --r-bottom-index-strip-h: 4.690%;
+}
+
+.atlas-paper-surface {
+  background-color: #F5F2EB;
+  background-image:
+    linear-gradient(to right, rgba(23, 29, 34, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 29, 34, 0.04) 1px, transparent 1px),
+    url('/assets/plates/paper-texture.png');
+  background-size: 86px 86px, 86px 86px, 260px 130px;
+  background-repeat: repeat, repeat, repeat;
+}
+
+@media (min-width: 1180px) {
+  .hero-comp-frame {
+    position: relative;
+    width: 100%;
+    max-width: 1600px;
+    margin-left: auto;
+    margin-right: auto;
+    aspect-ratio: 1376 / 768;
+    overflow: hidden;
+    container-type: inline-size;
+  }
+
+  .hero-comp-frame .r-brand-name {
+    font-size: 1.526cqw !important;
+  }
+  .hero-comp-frame .r-privacy-pill span:last-child {
+    font-size: 0.96cqw !important;
+  }
+  .hero-comp-frame .r-nav-link-pricing,
+  .hero-comp-frame .r-nav-link-login {
+    font-size: 1.2355cqw !important;
+  }
+  .hero-comp-frame .r-nav-link-faq {
+    font-size: 1.3445cqw !important;
+  }
+  .hero-comp-frame .r-nav-cta button {
+    font-size: 1.308cqw !important;
+  }
+  .hero-comp-frame .r-hero-headline {
+    font-size: 3.561cqw !important;
+  }
+  .hero-comp-frame .r-hero-subcopy {
+    font-size: 1.4535cqw !important;
+  }
+  .hero-comp-frame .r-hero-cta-primary button {
+    font-size: 1.3445cqw !important;
+  }
+  .hero-comp-frame .r-hero-cta-secondary button {
+    font-size: 1.417cqw !important;
+  }
+  .hero-comp-frame .r-bottom-index-strip {
+    font-size: 1.36cqw !important;
+  }
+
+  .hero-cta-row,
+  .hero-sim-scroll-wrap {
+    display: contents;
+  }
+
+  .hero-comp-frame .r-nav-bar {
+    position: absolute;
+    left: var(--r-nav-bar-x);
+    top: var(--r-nav-bar-y);
+    width: var(--r-nav-bar-w);
+    height: var(--r-nav-bar-h);
+  }
+
+  .hero-comp-frame .r-brand-logo {
+    position: absolute;
+    left: var(--r-brand-logo-x);
+    top: 15.385%;
+    width: var(--r-brand-logo-w);
+    height: 69.231%;
+  }
+
+  .hero-comp-frame .r-brand-name {
+    position: absolute;
+    left: var(--r-brand-name-x);
+    top: 30.769%;
+    width: var(--r-brand-name-w);
+    height: 38.462%;
+  }
+
+  .hero-comp-frame .r-privacy-pill {
+    position: absolute;
+    left: var(--r-privacy-pill-x);
+    top: 29.487%;
+    width: var(--r-privacy-pill-w);
+    height: 41.026%;
+  }
+
+  .hero-comp-frame .r-nav-link-pricing {
+    position: absolute;
+    left: var(--r-nav-link-pricing-x);
+    top: 30.769%;
+    width: var(--r-nav-link-pricing-w);
+    height: 38.462%;
+  }
+
+  .hero-comp-frame .r-nav-link-faq {
+    position: absolute;
+    left: var(--r-nav-link-faq-x);
+    top: 30.769%;
+    width: var(--r-nav-link-faq-w);
+    height: 38.462%;
+  }
+
+  .hero-comp-frame .r-nav-link-login {
+    position: absolute;
+    left: var(--r-nav-link-login-x);
+    top: 30.769%;
+    width: var(--r-nav-link-login-w);
+    height: 38.462%;
+  }
+
+  .hero-comp-frame .r-nav-cta {
+    position: absolute;
+    left: var(--r-nav-cta-x);
+    top: 19.231%;
+    width: var(--r-nav-cta-w);
+    height: 61.538%;
+  }
+
+  .hero-comp-frame .r-left-margin-ruler {
+    position: absolute;
+    left: var(--r-left-margin-ruler-x);
+    top: var(--r-left-margin-ruler-y);
+    width: var(--r-left-margin-ruler-w);
+    height: var(--r-left-margin-ruler-h);
+  }
+
+  .hero-comp-frame .r-hero-headline {
+    position: absolute;
+    left: var(--r-hero-headline-x);
+    top: var(--r-hero-headline-y);
+    width: var(--r-hero-headline-w);
+    height: var(--r-hero-headline-h);
+  }
+
+  .hero-comp-frame .r-hero-subcopy {
+    position: absolute;
+    left: var(--r-hero-subcopy-x);
+    top: var(--r-hero-subcopy-y);
+    width: var(--r-hero-subcopy-w);
+    height: var(--r-hero-subcopy-h);
+  }
+
+  .hero-comp-frame .r-hero-cta-primary {
+    position: absolute;
+    left: var(--r-hero-cta-primary-x);
+    top: var(--r-hero-cta-primary-y);
+    width: var(--r-hero-cta-primary-w);
+    height: var(--r-hero-cta-primary-h);
+  }
+
+  .hero-comp-frame .r-hero-cta-secondary {
+    position: absolute;
+    left: var(--r-hero-cta-secondary-x);
+    top: var(--r-hero-cta-secondary-y);
+    width: var(--r-hero-cta-secondary-w);
+    height: var(--r-hero-cta-secondary-h);
+  }
+
+  .hero-comp-frame .r-paper-texture {
+    position: absolute;
+    left: var(--r-paper-texture-x);
+    top: var(--r-paper-texture-y);
+    width: var(--r-paper-texture-w);
+    height: var(--r-paper-texture-h);
+  }
+
+  .hero-comp-frame .r-sim-diagram-canvas {
+    position: absolute;
+    left: var(--r-sim-diagram-canvas-x);
+    top: var(--r-sim-diagram-canvas-y);
+    width: var(--r-sim-diagram-canvas-w);
+    height: var(--r-sim-diagram-canvas-h);
+  }
+
+  .hero-comp-frame .r-bottom-index-strip {
+    position: absolute;
+    left: var(--r-bottom-index-strip-x);
+    top: var(--r-bottom-index-strip-y);
+    width: var(--r-bottom-index-strip-w);
+    height: var(--r-bottom-index-strip-h);
+  }
+}
+
+/* Tablet & Mobile Responsive First Viewport (< 1180px) */
+@media (max-width: 1179px) {
+  .hero-comp-frame {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding-bottom: 24px;
+    overflow-x: clip;
+  }
+
+  .hero-comp-frame .r-nav-bar {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    width: 100%;
+    height: auto;
+  }
+
+  .hero-comp-frame .r-brand-logo {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .hero-comp-frame .r-brand-name {
+    position: relative;
+    font-size: 17px !important;
+    padding-left: 0 !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    margin-right: auto;
+  }
+
+  .hero-comp-frame .r-privacy-pill {
+    position: relative;
+    padding: 4px 8px;
+    height: auto;
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .hero-comp-frame .r-privacy-pill span:last-child {
+    font-size: 11px !important;
+  }
+
+  @media (max-width: 479px) {
+    .hero-comp-frame .r-nav-bar {
+      gap: 7px;
+      padding: 10px 12px;
+    }
+
+    .hero-comp-frame .r-brand-logo {
+      width: 30px;
+      height: 30px;
+    }
+
+    .hero-comp-frame .r-brand-name {
+      font-size: 14px !important;
+      white-space: nowrap !important;
+    }
+
+    .hero-comp-frame .r-privacy-pill {
+      padding: 3px 6px;
+    }
+
+    .hero-comp-frame .r-privacy-pill span:last-child {
+      font-size: 10px !important;
+    }
+  }
+
+  .hero-comp-frame .r-nav-bar nav {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    border-top: 1px solid rgba(23, 29, 34, 0.12);
+    padding-top: 10px;
+  }
+
+  .hero-comp-frame .r-nav-link-pricing,
+  .hero-comp-frame .r-nav-link-faq,
+  .hero-comp-frame .r-nav-link-login {
+    position: relative;
+    font-size: 13px !important;
+    padding: 6px 2px !important;
+    min-height: 36px;
+  }
+
+  .hero-comp-frame .r-nav-cta {
+    position: relative;
+    margin-left: auto;
+    padding: 0 !important;
+    flex-shrink: 0;
+  }
+
+  .hero-comp-frame .r-nav-cta button {
+    padding: 8px 12px;
+    font-size: 13px !important;
+    min-height: 36px;
+  }
+
+  .hero-comp-frame .r-left-margin-ruler,
+  .hero-comp-frame .r-paper-texture,
+  .hero-comp-frame .r-bottom-divider {
+    display: none !important;
+  }
+
+  .hero-comp-frame .r-hero-headline {
+    position: relative;
+    margin: 28px 16px 0;
+    width: auto;
+    font-size: clamp(28px, 7.6vw, 44px) !important;
+    line-height: 1.08 !important;
+  }
+
+  .hero-comp-frame .r-hero-subcopy {
+    position: relative;
+    margin: 14px 16px 0;
+    width: auto;
+    max-width: 60ch;
+    font-size: 16.5px !important;
+    line-height: 1.55 !important;
+  }
+
+  .hero-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 20px 16px 0;
+  }
+
+  .hero-comp-frame .r-hero-cta-primary,
+  .hero-comp-frame .r-hero-cta-secondary {
+    position: relative;
+    padding: 0 !important;
+    flex: 1 1 200px;
+  }
+
+  .hero-comp-frame .r-hero-cta-primary button,
+  .hero-comp-frame .r-hero-cta-secondary button {
+    padding: 13px 18px;
+    min-height: 48px;
+    font-size: 15.5px !important;
+  }
+
+  .hero-sim-scroll-wrap {
+    margin: 22px 12px 0;
+    border-radius: 6px;
+  }
+
+  .hero-comp-frame .r-sim-diagram-canvas {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 728 / 540;
+    height: auto;
+  }
+
+  .hero-comp-frame .r-bottom-index-strip {
+    position: relative;
+    margin: 20px 16px 0;
+    padding-top: 14px;
+    border-top: 1px solid rgba(23, 29, 34, 0.16);
+    flex-wrap: wrap;
+    gap: 6px;
+    white-space: normal !important;
+    font-size: 13.5px !important;
+    text-align: center;
+  }
+}

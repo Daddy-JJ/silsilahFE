@@ -1,13 +1,115 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
+@font-face {
+  font-family: 'Heebo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/heebo-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D1, U+02D7-02FF, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Heebo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/heebo-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Martel Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/martel-sans-400-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D1, U+02D7-02FF, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Martel Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/martel-sans-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Martel Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/martel-sans-700-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D1, U+02D7-02FF, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Martel Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/martel-sans-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF, U+FFFD;
+}
+
 :root {
-  --canvas-bg: #f4f4f5;
-  --accent-yellow: #f7e043;
-  --text-primary: #18181b;
-  --text-secondary: #71717a;
-  --border-light: #e4e4e7;
-  --border-dark: #18181b;
+  /* Atlas Kartografi Kekerabatan — Core Palette */
+  --bg-survey: #F5F2EB;
+  --bg-archival: #EDE8DC;
+  --surface-paper: #FCFBF7;
+  --surface-elevated: #FFFFFF;
+
+  --ink-primary: #171D22;
+  --ink-secondary: #4A5259;
+  --ink-muted: #6C747B;
+
+  --accent-primary: #C85A2E;
+  --accent-primary-hover: #B14B22;
+  --accent-primary-tint: #FDF2ED;
+  --accent-marriage: #D97706;
+  --accent-status: #15803D;
+
+  --border-hairline: rgba(23, 29, 34, 0.16);
+  --border-ink: #171D22;
+
+  /* Lineage Edge Palette */
+  --lineage-cobalt: #1D4ED8;
+  --lineage-emerald: #047857;
+  --lineage-terracotta: #C85A2E;
+  --lineage-violet: #6D28D9;
+  --lineage-crimson: #BE123C;
+  --lineage-teal: #0E7490;
+
+  /* Typography & Motion */
+  --font-display: 'Heebo', system-ui, -apple-system, sans-serif;
+  --font-body: 'Martel Sans', system-ui, -apple-system, sans-serif;
+  --ease-atlas: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Legacy alias bindings for gradual component sweep */
+  --canvas-bg: #F5F2EB;
+  --accent-yellow: #C85A2E;
+  --text-primary: #171D22;
+  --text-secondary: #4A5259;
+  --border-light: rgba(23, 29, 34, 0.16);
+  --border-dark: #171D22;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-grid-bg {
+  background-color: var(--bg-survey);
+  background-image:
+    linear-gradient(to right, rgba(23, 29, 34, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 29, 34, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 html, body {
@@ -15,11 +117,36 @@ html, body {
   height: 100%;
   margin: 0;
   padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  background-color: var(--canvas-bg);
-  color: var(--text-primary);
+  background-color: var(--bg-survey);
+  color: var(--ink-primary);
+  font-family: var(--font-body);
+  caret-color: var(--accent-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: #C85A2E;
+  color: #FCFBF7;
+}
+
+a, button {
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid #C85A2E;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 #root {
@@ -27,14 +154,75 @@ html, body {
   height: 100%;
 }
 
-/* Custom styling for React Flow controls and minimap to match the editorial architectural aesthetic */
+/* --- Global Tabular Figures & Typography --- */
+.font-mono, .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* --- UI-Wiki Standard Keyframes & Animations (180ms ease-out natural) --- */
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes drawerSlideBottom {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes drawerSlideRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.animate-modal-in {
+  animation: modalFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both,
+             modalZoomIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-in-bottom {
+  animation: drawerSlideBottom 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-in-right {
+  animation: drawerSlideRight 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Compatibility aliases for Tailwind-style animation classes */
+.animate-in {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+}
+.fade-in { animation-name: modalFadeIn; }
+.zoom-in-95 { animation-name: modalZoomIn; }
+.slide-in-from-top-2 { animation-name: modalFadeIn; }
+.slide-in-from-bottom { animation-name: drawerSlideBottom; }
+.slide-in-from-right { animation-name: drawerSlideRight; }
+
+/* Custom styling for React Flow controls and minimap to match Atlas Kartografi Kekerabatan */
 .react-flow__controls {
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   overflow: hidden !important;
-  border: 1px solid #e4e4e7 !important;
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04) !important;
-  background: #ffffff !important;
-  transition: all 0.2s ease !important;
+  border: 1px solid rgba(23, 29, 34, 0.2) !important;
+  box-shadow: 0 4px 14px -2px rgba(23, 29, 34, 0.08), 0 2px 6px -1px rgba(23, 29, 34, 0.04) !important;
+  background: #FCFBF7 !important;
+  transition: all 0.2s var(--ease-atlas) !important;
 }
 
 /* Desktop sizing & positioning */
@@ -45,9 +233,9 @@ html, body {
     margin: 0 !important;
   }
   .react-flow__controls-button {
-    width: 32px !important;
-    height: 32px !important;
-    padding: 6px !important;
+    width: 34px !important;
+    height: 34px !important;
+    padding: 7px !important;
   }
   .react-flow__controls-button svg {
     max-width: 14px !important;
@@ -64,9 +252,9 @@ html, body {
   }
 
   .react-flow__controls {
-    border-radius: 12px !important;
-    border: 1.5px solid #d4d4d8 !important;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.08) !important;
+    border-radius: 10px !important;
+    border: 1.5px solid rgba(23, 29, 34, 0.25) !important;
+    box-shadow: 0 10px 25px -5px rgba(23, 29, 34, 0.14), 0 8px 10px -6px rgba(23, 29, 34, 0.08) !important;
   }
 
   .react-flow__controls-button {
@@ -82,7 +270,7 @@ html, body {
   }
 }
 
-/* Short-height viewport (HP landscape, height ≤ 500px) — compact controls */
+/* Short-height viewport (HP landscape, height <= 500px) — compact controls */
 @media (max-height: 500px) {
   .react-flow__panel.bottom.left {
     bottom: 8px !important;
@@ -104,20 +292,20 @@ html, body {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: #ffffff !important;
-  border-bottom: 1px solid #f4f4f5 !important;
-  color: #18181b !important;
-  fill: #18181b !important;
+  background: #FCFBF7 !important;
+  border-bottom: 1px solid rgba(23, 29, 34, 0.1) !important;
+  color: #171D22 !important;
+  fill: #171D22 !important;
   cursor: pointer !important;
   transition: background-color 0.15s ease, transform 0.1s ease !important;
 }
 
 .react-flow__controls-button:hover {
-  background: #f4f4f5 !important;
+  background: #EDE8DC !important;
 }
 
 .react-flow__controls-button:active {
-  background: #e4e4e7 !important;
+  background: #E2DBD0 !important;
   transform: scale(0.92) !important;
 }
 
@@ -126,35 +314,278 @@ html, body {
 }
 
 .react-flow__minimap {
-  border-radius: 10px !important;
-  border: 1.5px solid #18181b !important;
-  background: #ffffff !important;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.12), 0 4px 6px -4px rgba(0, 0, 0, 0.08) !important;
+  border-radius: 8px !important;
+  border: 1.5px solid #171D22 !important;
+  background: #FCFBF7 !important;
+  box-shadow: 0 10px 18px -4px rgba(23, 29, 34, 0.12), 0 4px 6px -4px rgba(23, 29, 34, 0.08) !important;
   overflow: hidden;
 }
 
 .react-flow__minimap-mask {
-  fill: rgba(24, 24, 27, 0.32) !important;
-  stroke: #f59e0b !important;
-  stroke-width: 2.5px !important;
+  fill: rgba(23, 29, 34, 0.25) !important;
+  stroke: #C85A2E !important;
+  stroke-width: 2px !important;
   vector-effect: non-scaling-stroke !important;
 }
 
-/* Custom sleek scrollbar */
+/* ============================================================================
+ * WORKSPACE THEMES (Authenticated Canvas & Chrome — Light, Airy & Comfortable)
+ * ============================================================================ */
+.workspace-shell[data-workspace-theme="daylight"] {
+  --ws-canvas-bg: #F8FAFC;
+  --ws-header-bg: #FFFFFF;
+  --ws-header-border: #E2E8F0;
+  --ws-surface: #FFFFFF;
+  --ws-surface-muted: #F1F5F9;
+  --ws-surface-hover: #E2E8F0;
+  --ws-card-border: #CBD5E1;
+  --ws-card-header: #F8FAFC;
+  --ws-ink: #1E293B;
+  --ws-ink-muted: #64748B;
+  --ws-accent: #0369A1;
+  --ws-accent-hover: #075985;
+  --ws-accent-soft: #E0F2FE;
+  --ws-accent-soft-text: #0369A1;
+  --ws-focus-ring: #0284C7;
+  --ws-minimap-mask: rgba(3, 105, 161, 0.14);
+}
+
+.workspace-shell[data-workspace-theme="botanical"] {
+  --ws-canvas-bg: #F3F8F5;
+  --ws-header-bg: #FFFFFF;
+  --ws-header-border: #CCE3D4;
+  --ws-surface: #FFFFFF;
+  --ws-surface-muted: #EAF5EE;
+  --ws-surface-hover: #D5ECE0;
+  --ws-card-border: #B8DAC4;
+  --ws-card-header: #F3FAF5;
+  --ws-ink: #143326;
+  --ws-ink-muted: #4D7361;
+  --ws-accent: #047857;
+  --ws-accent-hover: #065F46;
+  --ws-accent-soft: #D1FAE5;
+  --ws-accent-soft-text: #047857;
+  --ws-focus-ring: #059669;
+  --ws-minimap-mask: rgba(4, 120, 87, 0.14);
+}
+
+.workspace-shell[data-workspace-theme="ivory"] {
+  --ws-canvas-bg: #FFFDF7;
+  --ws-header-bg: #FFFFFF;
+  --ws-header-border: #EAE0D0;
+  --ws-surface: #FFFFFF;
+  --ws-surface-muted: #FEF7EC;
+  --ws-surface-hover: #FDEBD0;
+  --ws-card-border: #E5D7C3;
+  --ws-card-header: #FFF9EE;
+  --ws-ink: #292524;
+  --ws-ink-muted: #78716C;
+  --ws-accent: #B95629;
+  --ws-accent-hover: #9E4720;
+  --ws-accent-soft: #FFEDD5;
+  --ws-accent-soft-text: #9A3412;
+  --ws-focus-ring: #C85A2E;
+  --ws-minimap-mask: rgba(185, 86, 41, 0.14);
+}
+
+.workspace-shell .react-flow__controls {
+  border-radius: 8px !important;
+  border: 1.25px solid var(--ws-card-border, #CBD5E1) !important;
+  box-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.08) !important;
+  overflow: hidden;
+}
+
+.workspace-shell .react-flow__controls-button {
+  background: var(--ws-surface, #FFFFFF) !important;
+  border-bottom: 1px solid var(--ws-header-border, #E2E8F0) !important;
+  color: var(--ws-ink, #1E293B) !important;
+  fill: var(--ws-ink, #1E293B) !important;
+}
+
+.workspace-shell .react-flow__controls-button:hover {
+  background: var(--ws-surface-muted, #F1F5F9) !important;
+}
+
+.workspace-shell .react-flow__controls-button:active {
+  background: var(--ws-surface-hover, #E2E8F0) !important;
+}
+
+.workspace-shell .react-flow__minimap {
+  border-radius: 8px !important;
+  border: 1.25px solid var(--ws-card-border, #CBD5E1) !important;
+  background: var(--ws-surface, #FFFFFF) !important;
+  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.08) !important;
+}
+
+.workspace-shell .react-flow__minimap-mask {
+  fill: var(--ws-minimap-mask, rgba(3, 105, 161, 0.14)) !important;
+  stroke: var(--ws-accent, #0369A1) !important;
+}
+
+.workspace-shell,
+.workspace-shell input,
+.workspace-shell textarea {
+  caret-color: var(--ws-accent, #0369A1);
+}
+
+.workspace-shell ::selection {
+  background-color: var(--ws-accent, #0369A1);
+  color: #FFFFFF;
+}
+
+.workspace-shell :focus-visible {
+  outline: 2px solid var(--ws-focus-ring, #0284C7);
+  outline-offset: 2px;
+}
+
+.workspace-shell ::-webkit-scrollbar-track {
+  background: var(--ws-surface-muted, #F1F5F9);
+}
+
+.workspace-shell ::-webkit-scrollbar-thumb {
+  background: var(--ws-card-border, #CBD5E1);
+  border-radius: 9999px;
+}
+
+.workspace-shell ::-webkit-scrollbar-thumb:hover {
+  background: var(--ws-ink-muted, #94A3B8);
+}
+
+/* Custom sleek archival scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f4f4f5;
+  background: #EDE8DC;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d8;
+  background: rgba(23, 29, 34, 0.25);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a1a1aa;
+  background: rgba(23, 29, 34, 0.45);
+}
+
+/* --- Hero Cartographic Family Tree Sequential & Flow Animations --- */
+.sim-flow-pulse,
+.sim-knot-halo {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes simLineDraw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes simAnchorPop {
+    from {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes simFlowDash {
+    0% {
+      stroke-dashoffset: 1;
+      opacity: 0;
+    }
+    14% {
+      opacity: 0.85;
+    }
+    76% {
+      opacity: 0.85;
+    }
+    92%,
+    100% {
+      stroke-dashoffset: -0.25;
+      opacity: 0;
+    }
+  }
+
+  @keyframes simKnotPulse {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+    25% {
+      opacity: 0.55;
+      transform: scale(1.25);
+    }
+    60% {
+      opacity: 0;
+      transform: scale(1.85);
+    }
+  }
+
+  @keyframes simCardAppear {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.93);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .sim-draw-path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: simLineDraw var(--draw-dur, 0.65s) var(--ease-atlas) var(--draw-delay, 0s) both;
+  }
+
+  .sim-card-reveal {
+    animation: simCardAppear 0.42s var(--ease-atlas) var(--card-delay, 0s) both;
+  }
+
+  .sim-anchor-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: simAnchorPop 0.35s var(--ease-atlas) var(--draw-delay, 0s) both;
+  }
+
+  .sim-flow-pulse {
+    stroke-dasharray: 0.16 0.84;
+    stroke-dashoffset: 1;
+    animation: simFlowDash var(--flow-dur, 6.4s) linear var(--flow-delay, 5.25s) infinite;
+  }
+
+  .sim-knot-halo {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: simKnotPulse 6.4s ease-out var(--flow-delay, 1.05s) infinite;
+  }
+
+  .sim-growth-settled .sim-card-reveal,
+  .sim-growth-settled .sim-draw-path,
+  .sim-growth-settled .sim-anchor-dot,
+  .sim-anim-paused .sim-card-reveal,
+  .sim-anim-paused .sim-draw-path,
+  .sim-anim-paused .sim-anchor-dot {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .sim-anim-paused .sim-flow-pulse,
+  .sim-anim-paused .sim-knot-halo {
+    animation-play-state: paused !important;
+    opacity: 0 !important;
+  }
 }

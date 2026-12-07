@@ -14,8 +14,11 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
-export function exportTreeAsHTML(nodes, edges, treeName) {
+export function exportTreeAsHTML(nodes, edges, treeName, theme = {}) {
   if (nodes.length === 0) return;
+  const pageBg = theme.canvasBg || '#F8FAFC';
+  const accentBg = theme.accent || '#0369A1';
+  const accentHover = theme.accentHover || '#075985';
 
   // 1. Hitung Bounding Box kanvas berdasarkan node & simpul
   let minX = Infinity,
@@ -47,25 +50,27 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
       const left = n.position.x + offsetX;
       const top = n.position.y + offsetY;
       const genderLabel = isMale ? 'L' : 'P';
-      const color = isMale ? '#18181b' : '#27272a';
       const tl = n.data?.tanggal_lahir ? n.data.tanggal_lahir.split('T')[0] : 'Tidak diketahui';
       // Escape semua data user sebelum dimasukkan ke HTML (anti XSS)
       const safeName = escapeHtml(n.data?.nama_lengkap || '-');
       const safeTl = escapeHtml(tl);
       const safeVersion = escapeHtml(n.data?.version || 1);
+      const badgeBg = isMale ? '#EFF6FF' : '#FFF1F2';
+      const badgeText = isMale ? '#1D4ED8' : '#BE123C';
+      const badgeBorder = isMale ? 'rgba(29,78,216,0.3)' : 'rgba(190,18,60,0.3)';
 
       return `
-      <div style="position: absolute; left: ${left}px; top: ${top}px; width: 256px; height: 160px; background: #ffffff; border: 2px solid ${color}; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); font-family: ui-sans-serif, system-ui, sans-serif; overflow: hidden; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
-        <div style="background: #f4f4f5; padding: 6px 12px; border-bottom: 1px solid #e4e4e7; display: flex; align-items: center; justify-content: space-between;">
+      <div style="position: absolute; left: ${left}px; top: ${top}px; width: 256px; height: 160px; background: #FFFFFF; border: 1.25px solid #CBD5E1; border-radius: 8px; box-shadow: 0 2px 8px rgba(15,23,42,0.06); font-family: ui-sans-serif, system-ui, sans-serif; overflow: hidden; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
+        <div style="background: #F8FAFC; padding: 6px 12px; border-bottom: 1px solid #E2E8F0; display: flex; align-items: center; justify-content: space-between;">
            <div style="display: flex; align-items: center; gap: 8px;">
-             <span style="background: #f7e043; color: black; font-weight: 900; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 11px; font-family: monospace;">${genderLabel}</span>
-             <span style="font-size: 10px; color: #71717a; font-weight: bold; text-transform: uppercase;">${isMale ? 'Laki-Laki' : 'Perempuan'}</span>
+             <span style="background: ${badgeBg}; color: ${badgeText}; border: 1px solid ${badgeBorder}; font-weight: 800; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 10px; font-family: monospace;">${genderLabel}</span>
+             <span style="font-size: 10px; color: #64748B; font-weight: bold; text-transform: uppercase;">${isMale ? 'Laki-Laki' : 'Perempuan'}</span>
            </div>
-           <span style="font-size: 10px; color: #a1a1aa; font-family: monospace;">v${safeVersion}</span>
+           <span style="font-size: 10px; color: #64748B; font-family: monospace;">v${safeVersion}</span>
         </div>
         <div style="padding: 12px 14px; flex: 1; display: flex; flex-direction: column; justify-content: center;">
-           <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #18181b; font-weight: 800; text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${safeName}</h4>
-           <div style="font-size: 11px; color: #71717a; font-family: monospace;">Lahir: ${safeTl}</div>
+           <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #1E293B; font-weight: 800; text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${safeName}</h4>
+           <div style="font-size: 11px; color: #64748B; font-family: monospace;">Lahir: ${safeTl}</div>
         </div>
       </div>
     `;
@@ -79,8 +84,8 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
       const left = n.position.x + offsetX;
       const top = n.position.y + offsetY;
       return `
-      <div style="position: absolute; left: ${left}px; top: ${top}px; width: 24px; height: 24px; border-radius: 50%; background: #fef3c7; border: 2px solid #f59e0b; box-shadow: 0 2px 5px rgba(245, 158, 11, 0.3); display: flex; align-items: center; justify-content: center; font-size: 11px; z-index: 15; user-select: none; box-sizing: border-box;" title="Simpul Silsilah">
-        💍
+      <div style="position: absolute; left: ${left}px; top: ${top}px; width: 24px; height: 24px; border-radius: 50%; background: #FCFBF7; border: 1.5px solid #D97706; box-shadow: 0 2px 5px rgba(217, 119, 6, 0.25); display: flex; align-items: center; justify-content: center; z-index: 15; user-select: none; box-sizing: border-box;" title="Simpul Silsilah">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="6.2" cy="8.2" r="3.4" stroke="#B45309" stroke-width="1.5"/><circle cx="9.8" cy="7.8" r="3.4" stroke="#D97706" stroke-width="1.5"/></svg>
       </div>
     `;
     })
@@ -154,7 +159,7 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
       }
 
       // F. Garis Pernikahan Langsung (Pasangan tanpa anak)
-      if (e.id.startsWith('marriage-') || e.label === '💍') {
+      if (e.id.startsWith('marriage-') || e.label === '•' || e.label === '💍') {
         const isSourceLeft = sourceNode.position.x <= targetNode.position.x;
         const leftNode = isSourceLeft ? sourceNode : targetNode;
         const rightNode = isSourceLeft ? targetNode : sourceNode;
@@ -166,9 +171,10 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
         const midX = (x1 + x2) / 2;
 
         return `
-          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f59e0b" stroke-width="2.5" />
-          <circle cx="${midX}" cy="${y1}" r="12" fill="#fef3c7" stroke="#f59e0b" stroke-width="2" />
-          <text x="${midX}" y="${y1 + 4}" font-size="11" text-anchor="middle">💍</text>
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D97706" stroke-width="2.5" />
+          <circle cx="${midX}" cy="${y1}" r="11" fill="#FCFBF7" stroke="#D97706" stroke-width="1.75" />
+          <circle cx="${midX - 2.2}" cy="${y1}" r="3" fill="none" stroke="#B45309" stroke-width="1.4" />
+          <circle cx="${midX + 2.2}" cy="${y1}" r="3" fill="none" stroke="#D97706" stroke-width="1.4" />
         `;
       }
 
@@ -196,7 +202,8 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
   <title>Silsilah: ${safeTreeName}</title>
   <style>
     body { 
-      background: #fafafa; 
+      background: ${pageBg}; 
+      color: #1E293B;
       margin: 0; 
       padding: 40px; 
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -207,14 +214,14 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
     }
     .header h1 {
       margin: 0 0 8px 0;
-      color: #09090b;
+      color: #1E293B;
       font-weight: 900;
       font-size: 28px;
       text-transform: uppercase;
       letter-spacing: -0.025em;
     }
     .header p {
-      color: #71717a;
+      color: #64748B;
       font-size: 13px;
       margin: 0;
       font-family: monospace;
@@ -224,10 +231,10 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
       width: ${width}px; 
       height: ${height}px; 
       background: #ffffff; 
-      border: 1px solid #e4e4e7; 
+      border: 1px solid #CBD5E1; 
       border-radius: 12px;
       margin: 0 auto; 
-      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.05), 0 8px 10px -6px rgba(0,0,0,0.01); 
+      box-shadow: 0 20px 25px -5px rgba(15,23,42,0.06), 0 8px 10px -6px rgba(15,23,42,0.03); 
       overflow: hidden;
     }
     .svg-layer {
@@ -247,8 +254,8 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
     .print-btn {
       display: block;
       margin: 0 auto 30px auto;
-      background: #18181b;
-      color: #f7e043;
+      background: ${accentBg};
+      color: #FFFFFF;
       border: none;
       padding: 10px 24px;
       border-radius: 6px;
@@ -256,9 +263,9 @@ export function exportTreeAsHTML(nodes, edges, treeName) {
       font-family: monospace;
       text-transform: uppercase;
       cursor: pointer;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
     }
-    .print-btn:hover { background: #000; }
+    .print-btn:hover { background: ${accentHover}; }
     
     @media print {
       body { padding: 0; background: white; }

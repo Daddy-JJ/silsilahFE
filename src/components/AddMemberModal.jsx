@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, AlertCircle, Heart, UserPlus, Users } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 export default function AddMemberModal({
   isOpen,
@@ -15,8 +16,20 @@ export default function AddMemberModal({
   const [ayahId, setAyahId] = useState('');
   const [ibuId, setIbuId] = useState('');
   const [selectedCoParentId, setSelectedCoParentId] = useState('');
+  const [addAnother, setAddAnother] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
+  const nameInputRef = useRef(null);
+
+  useBodyScrollLock(isOpen);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (isOpen) {
@@ -24,9 +37,9 @@ export default function AddMemberModal({
       setTanggalLahir('');
       setErrorMsg('');
       setSelectedCoParentId('');
+      setAddAnother(false);
 
       if (mode === 'spouse' && prefill.forceGender) {
-        // Spouse mode: lock gender to opposite of the member
         setJenisKelamin(prefill.forceGender);
         setAyahId('');
         setIbuId('');
@@ -42,17 +55,12 @@ export default function AddMemberModal({
 
   const isSpouseMode = mode === 'spouse';
   const isChildMode = mode === 'child';
-
-  // Kasus poligami: Ada daftar pasangan yang harus dipilih
   const hasSpouseChoices = isChildMode && prefill.spouseChoices && prefill.spouseChoices.length > 0;
-
-  // Kasus non-poligami: kedua orang tua sudah terkunci
   const bothParentsLocked = isChildMode && prefill.ayah_id && prefill.ibu_id && !hasSpouseChoices;
 
   const maleMembers = members.filter((m) => m.jenis_kelamin === 'L');
   const femaleMembers = members.filter((m) => m.jenis_kelamin === 'P');
 
-  // Resolve parent names for locked display
   const lockedAyahName = bothParentsLocked
     ? maleMembers.find((m) => m.id === prefill.ayah_id)?.nama_lengkap
     : null;
@@ -67,9 +75,8 @@ export default function AddMemberModal({
       return;
     }
 
-    // Validasi: jika ada pilihan pasangan, harus dipilih dulu
     if (hasSpouseChoices && !selectedCoParentId) {
-      setErrorMsg('Harap pilih pasangan (co-parent) terlebih dahulu.');
+      setErrorMsg('Pilih ibu atau ayah pasangan untuk menentukan orang tua anak ini.');
       return;
     }
 
@@ -87,9 +94,8 @@ export default function AddMemberModal({
         memberData.ayah_id = null;
         memberData.ibu_id = null;
       } else if (hasSpouseChoices && selectedCoParentId) {
-        // Kasus poligami: tentukan Ayah/Ibu berdasarkan pilihan pasangan
         const parentNode = prefill.parentNode;
-        const coParent = prefill.spouseChoices.find(s => s.id === selectedCoParentId);
+        const coParent = prefill.spouseChoices.find((s) => s.id === selectedCoParentId);
         if (parentNode && coParent) {
           if (parentNode.jenis_kelamin === 'L') {
             memberData.ayah_id = parentNode.id;
@@ -104,302 +110,226 @@ export default function AddMemberModal({
         memberData.ibu_id = ibuId || null;
       }
 
-      await onAddMember(memberData);
-      onClose();
+      const added = await onAddMember(memberData);
+      if (added === false) return;
+      if (addAnother && !isSpouseMode) {
+        setNamaLengkap('');
+        setTanggalLahir('');
+        setErrorMsg('');
+        setTimeout(() => nameInputRef.current?.focus(), 20);
+      } else {
+        onClose();
+      }
     } catch (err) {
-      setErrorMsg(err.message || 'Gagal menambahkan anggota keluarga');
+      setErrorMsg(err.message || 'Gagal menambahkan anggota keluarga.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Modal header config per mode
-  const headerConfig = {
-    spouse: {
-      icon: '💍',
-      title: 'Tambah Pasangan (Suami/Istri)',
-      subtitle: `PASANGAN UNTUK: ${prefill.spouseOf?.nama_lengkap || '—'}`,
-    },
-    child: {
-      icon: '+',
-      title: 'Tambah Anak',
-      subtitle: 'PENYUSUNAN NODE KETURUNAN BARU',
-    },
-    default: {
-      icon: '+',
-      title: 'Tambah Anggota Keluarga',
-      subtitle: 'PENYUSUNAN NODE SILSILAH BARU',
-    },
-  };
-
-  const header = headerConfig[mode] || headerConfig.default;
+  const ModalIcon = isSpouseMode ? Heart : isChildMode ? Users : UserPlus;
+  const modalTitle = isSpouseMode
+    ? `Tambah Pasangan untuk ${prefill.spouseFor?.nama_lengkap || 'Anggota'}`
+    : isChildMode
+    ? 'Tambah Anak Kandung'
+    : 'Tambah Anggota Keluarga Baru';
 
   return (
     <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[1px]"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200 select-none cursor-pointer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={modalTitle}
     >
       <div
+        className="w-full max-w-md overflow-hidden rounded-[10px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] shadow-[0_24px_48px_-16px_rgba(15,23,42,0.22)] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden border border-zinc-200 cursor-default"
       >
-        {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50">
-          <div className="flex items-center gap-2">
-            <div className="w-5 h-5 rounded-xs bg-[#f7e043] text-black font-mono font-bold text-[10px] flex items-center justify-center">
-              {header.icon}
-            </div>
-            <div>
-              <h3 className="font-extrabold text-zinc-900 text-sm tracking-tight uppercase">
-                {header.title}
-              </h3>
-              <div className="text-[10px] text-zinc-400 font-mono">
-                {header.subtitle}
-              </div>
-            </div>
+        <div className="flex items-center justify-between border-b border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] px-5 py-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-accent,#0369A1)]">
+              <ModalIcon className="h-4 w-4" />
+            </span>
+            <h2 className="font-display truncate text-sm font-bold text-[var(--ws-ink,#1E293B)]">
+              {modalTitle}
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded text-zinc-400 hover:text-zinc-900 hover:bg-zinc-200/60 transition-colors"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] transition hover:bg-[var(--ws-surface-muted,#F1F5F9)] cursor-pointer"
+            aria-label="Tutup dialog"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Form Content */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="max-h-[78vh] space-y-4 overflow-y-auto p-5">
           {errorMsg && (
-            <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span className="font-medium">{errorMsg}</span>
+            <div className="flex items-start gap-2 rounded-[6px] border border-[#FDA4AF] bg-[#FFF1F2] p-3 text-xs text-[#9F1239]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C]" />
+              <span className="font-body">{errorMsg}</span>
             </div>
           )}
 
-          {/* Spouse mode: info banner */}
-          {isSpouseMode && (
-            <div className="p-3 bg-zinc-50 border border-zinc-200 text-zinc-700 rounded text-xs flex items-start gap-2">
-              <Heart className="w-4 h-4 shrink-0 mt-0.5 text-[#f7e043]" />
-              <div>
-                <span className="font-bold text-zinc-900 uppercase font-mono block mb-0.5">
-                  MODE PASANGAN
-                </span>
-                Pasangan akan ditambahkan sebagai anggota baru. Untuk menghubungkan
-                keduanya di silsilah, klik <strong>+ Anak</strong> pada salah
-                satu pasangan — kedua orang tua akan terisi otomatis.
-              </div>
-            </div>
-          )}
-
-          {/* POLIGAMI: Pilihan Co-Parent (Pasangan mana yang jadi Ibu/Ayah dari anak ini) */}
-          {hasSpouseChoices && (
-            <div className="p-3 bg-amber-50 border border-amber-300 rounded text-xs space-y-2">
-              <div className="flex items-start gap-2">
-                <Users className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-                <div>
-                  <span className="font-bold text-amber-900 uppercase font-mono block mb-0.5">
-                    PILIH CO-PARENT (WAJIB)
-                  </span>
-                  <span className="text-amber-800">
-                    <strong>{prefill.parentNode?.nama_lengkap}</strong> memiliki lebih dari satu pasangan.
-                    Pilih pasangan mana yang menjadi orang tua bersama dari anak ini:
-                  </span>
-                </div>
-              </div>
-              <select
-                value={selectedCoParentId}
-                onChange={(e) => setSelectedCoParentId(e.target.value)}
-                className="w-full text-xs border border-amber-400 rounded px-2.5 py-2 focus:ring-1 focus:ring-amber-500 focus:border-amber-500 outline-none bg-white font-semibold"
-                required
-              >
-                <option value="">-- Pilih Pasangan Co-Parent --</option>
-                {prefill.spouseChoices.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nama_lengkap} ({s.jenis_kelamin === 'L' ? 'Ayah' : 'Ibu'})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Child mode with auto-pair: info banner */}
-          {bothParentsLocked && (
-            <div className="p-3 bg-zinc-50 border border-zinc-200 text-zinc-700 rounded text-xs flex items-start gap-2">
-              <UserPlus className="w-4 h-4 shrink-0 mt-0.5 text-zinc-500" />
-              <div>
-                <span className="font-bold text-zinc-900 uppercase font-mono block mb-0.5">
-                  AUTO-PAIR AKTIF
-                </span>
-                Kedua orang tua telah otomatis terdeteksi sebagai pasangan.
-                Anak ini akan langsung terhubung ke keduanya.
-              </div>
+          {isSpouseMode && prefill.spouseFor && (
+            <div className="rounded-[6px] border border-[#F59E0B]/40 bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
+              <p className="font-body m-0 leading-relaxed">
+                Pasangan baru ini akan langsung ditautkan ke <strong className="text-[#1E293B]">{prefill.spouseFor.nama_lengkap}</strong> melalui catatan pernikahan di kanvas.
+              </p>
             </div>
           )}
 
           <div>
-            <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-              Nama Lengkap <span className="text-rose-500">*</span>
+            <label className="font-display mb-1 block text-xs font-bold uppercase tracking-[0.04em] text-[var(--ws-ink-muted,#64748B)]">
+              Nama Lengkap *
             </label>
             <input
+              ref={nameInputRef}
               type="text"
               required
               autoFocus
               value={namaLengkap}
               onChange={(e) => setNamaLengkap(e.target.value)}
-              placeholder={
-                isSpouseMode
-                  ? 'Contoh: Nyai Siti Aminah'
-                  : 'Contoh: Raden Mas Danang'
-              }
-              maxLength={100}
-              autoComplete="off"
-              className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 outline-none transition-colors"
+              placeholder="Contoh: Siti Aminah"
+              className="font-body w-full rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[var(--ws-ink,#1E293B)] focus:border-[var(--ws-accent,#0369A1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ws-focus-ring,#0284C7)]"
             />
           </div>
 
-          <div>
-            <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-              Jenis Kelamin <span className="text-rose-500">*</span>
-              {isSpouseMode && (
-                <span className="text-zinc-400 normal-case font-normal ml-1">
-                  (otomatis berlawanan)
-                </span>
-              )}
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label
-                className={`flex items-center justify-center gap-2 p-2 rounded border text-xs font-bold font-mono uppercase transition-all ${
-                  isSpouseMode ? 'cursor-not-allowed' : 'cursor-pointer'
-                } ${
-                  jenisKelamin === 'L'
-                    ? 'border-zinc-900 bg-zinc-900 text-[#f7e043] shadow-xs'
-                    : 'border-zinc-200 hover:bg-zinc-50 text-zinc-600'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="jenisKelamin"
-                  value="L"
-                  checked={jenisKelamin === 'L'}
-                  onChange={() => !isSpouseMode && setJenisKelamin('L')}
-                  disabled={isSpouseMode}
-                  className="sr-only"
-                />
-                <span>LAKI-LAKI (L)</span>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-display mb-1 block text-xs font-bold uppercase tracking-[0.04em] text-[var(--ws-ink-muted,#64748B)]">
+                Jenis Kelamin
               </label>
+              <select
+                value={jenisKelamin}
+                disabled={Boolean(isSpouseMode && prefill.forceGender)}
+                onChange={(e) => setJenisKelamin(e.target.value)}
+                className="font-body w-full rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3 py-2.5 text-xs text-[var(--ws-ink,#1E293B)] focus:border-[var(--ws-accent,#0369A1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ws-focus-ring,#0284C7)] disabled:bg-[var(--ws-surface-muted,#F1F5F9)]"
+              >
+                <option value="L">Laki-laki (L)</option>
+                <option value="P">Perempuan (P)</option>
+              </select>
+            </div>
 
-              <label
-                className={`flex items-center justify-center gap-2 p-2 rounded border text-xs font-bold font-mono uppercase transition-all ${
-                  isSpouseMode ? 'cursor-not-allowed' : 'cursor-pointer'
-                } ${
-                  jenisKelamin === 'P'
-                    ? 'border-zinc-900 bg-zinc-900 text-[#f7e043] shadow-xs'
-                    : 'border-zinc-200 hover:bg-zinc-50 text-zinc-600'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="jenisKelamin"
-                  value="P"
-                  checked={jenisKelamin === 'P'}
-                  onChange={() => !isSpouseMode && setJenisKelamin('P')}
-                  disabled={isSpouseMode}
-                  className="sr-only"
-                />
-                <span>PEREMPUAN (P)</span>
+            <div>
+              <label className="font-display mb-1 block text-xs font-bold uppercase tracking-[0.04em] text-[var(--ws-ink-muted,#64748B)]">
+                Tanggal Lahir
               </label>
+              <input
+                type="date"
+                value={tanggalLahir}
+                onChange={(e) => setTanggalLahir(e.target.value)}
+                className="font-body tabular-nums w-full rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3 py-2.5 text-xs text-[var(--ws-ink,#1E293B)] focus:border-[var(--ws-accent,#0369A1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ws-focus-ring,#0284C7)]"
+              />
             </div>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-              Tanggal Lahir (Opsional)
-            </label>
-            <input
-              type="date"
-              value={tanggalLahir}
-              onChange={(e) => setTanggalLahir(e.target.value)}
-              className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 outline-none transition-colors"
-            />
-          </div>
-
-          {/* Parent Selection — hidden in spouse mode, locked or editable in child/default */}
+          {/* Pilihan Orang Tua */}
           {!isSpouseMode && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-                  Pilih Ayah (Leluhur)
-                  {bothParentsLocked && (
-                    <span className="text-[#f7e043] ml-1">🔒</span>
-                  )}
-                </label>
-                {bothParentsLocked ? (
-                  <div className="w-full text-xs border border-zinc-200 rounded px-2.5 py-2 bg-zinc-50 text-zinc-800 font-semibold">
-                    {lockedAyahName || 'Ayah terpilih'}
-                  </div>
-                ) : (
-                  <select
-                    value={ayahId}
-                    onChange={(e) => setAyahId(e.target.value)}
-                    className="w-full text-xs border border-zinc-300 rounded px-2.5 py-2 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 outline-none bg-white transition-colors"
-                  >
-                    <option value="">-- Tanpa Ayah --</option>
-                    {maleMembers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nama_lengkap}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
+            <div className="rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] p-3.5 space-y-2.5">
+              <p className="font-display text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--ws-ink-muted,#64748B)]">
+                Hubungan Orang Tua Kandung
+              </p>
 
-              <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-600 mb-1">
-                  Pilih Ibu (Leluhur)
-                  {bothParentsLocked && (
-                    <span className="text-[#f7e043] ml-1">🔒</span>
-                  )}
-                </label>
-                {bothParentsLocked ? (
-                  <div className="w-full text-xs border border-zinc-200 rounded px-2.5 py-2 bg-zinc-50 text-zinc-800 font-semibold">
-                    {lockedIbuName || 'Ibu terpilih'}
-                  </div>
-                ) : (
+              {bothParentsLocked ? (
+                <div className="space-y-1 text-xs text-[var(--ws-ink,#1E293B)]">
+                  <p className="font-body m-0">
+                    Ayah: <strong>{lockedAyahName || '—'}</strong>
+                  </p>
+                  <p className="font-body m-0">
+                    Ibu: <strong>{lockedIbuName || '—'}</strong>
+                  </p>
+                </div>
+              ) : hasSpouseChoices ? (
+                <div>
+                  <label className="font-body mb-1 block text-xs text-[var(--ws-ink-muted,#64748B)]">
+                    Pilih Pasangan dari <strong>{prefill.parentNode?.nama_lengkap}</strong>:
+                  </label>
                   <select
-                    value={ibuId}
-                    onChange={(e) => setIbuId(e.target.value)}
-                    className="w-full text-xs border border-zinc-300 rounded px-2.5 py-2 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 outline-none bg-white transition-colors"
+                    required
+                    value={selectedCoParentId}
+                    onChange={(e) => setSelectedCoParentId(e.target.value)}
+                    className="font-body w-full rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-3 py-2 text-xs text-[var(--ws-ink,#1E293B)] focus:border-[var(--ws-accent,#0369A1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ws-focus-ring,#0284C7)]"
                   >
-                    <option value="">-- Tanpa Ibu --</option>
-                    {femaleMembers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nama_lengkap}
+                    <option value="">-- Pilih pasangan --</option>
+                    {prefill.spouseChoices.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nama_lengkap}
                       </option>
                     ))}
                   </select>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="font-body mb-1 block text-[11px] text-[var(--ws-ink-muted,#64748B)]">Ayah</label>
+                    <select
+                      value={ayahId}
+                      disabled={Boolean(isChildMode && prefill.ayah_id)}
+                      onChange={(e) => setAyahId(e.target.value)}
+                      className="font-body w-full rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-2.5 py-2 text-xs text-[var(--ws-ink,#1E293B)] disabled:bg-[var(--ws-surface-muted,#F1F5F9)]"
+                    >
+                      <option value="">(Tidak ditentukan)</option>
+                      {maleMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nama_lengkap}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-body mb-1 block text-[11px] text-[var(--ws-ink-muted,#64748B)]">Ibu</label>
+                    <select
+                      value={ibuId}
+                      disabled={Boolean(isChildMode && prefill.ibu_id)}
+                      onChange={(e) => setIbuId(e.target.value)}
+                      className="font-body w-full rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] px-2.5 py-2 text-xs text-[var(--ws-ink,#1E293B)] disabled:bg-[var(--ws-surface-muted,#F1F5F9)]"
+                    >
+                      <option value="">(Tidak ditentukan)</option>
+                      {femaleMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nama_lengkap}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          <div className="pt-4 border-t border-zinc-100 flex items-center justify-end gap-2">
+          {!isSpouseMode && (
+            <label className="flex items-center gap-2 rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] px-3 py-2 text-xs text-[var(--ws-ink,#1E293B)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={addAnother}
+                onChange={(e) => setAddAnother(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[var(--ws-accent,#0369A1)]"
+              />
+              <span className="font-body">
+                {isChildMode
+                  ? 'Simpan lalu langsung tambah anak lagi'
+                  : 'Simpan lalu langsung tambah anggota lain'}
+              </span>
+            </label>
+          )}
+
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-mono font-bold uppercase text-zinc-600 hover:bg-zinc-100 rounded transition-colors"
+              className="font-display rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] px-4 py-2.5 text-xs font-bold text-[var(--ws-ink,#1E293B)] hover:bg-[var(--ws-surface-hover,#F8FAFC)] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 text-xs font-mono font-bold uppercase tracking-wider bg-zinc-900 hover:bg-black disabled:bg-zinc-400 text-white rounded transition-colors shadow-xs"
+              className="font-display rounded-[6px] bg-[var(--ws-accent,#0369A1)] px-5 py-2.5 text-xs font-bold text-[#FFFFFF] transition hover:bg-[var(--ws-accent-hover,#075985)] disabled:opacity-50 cursor-pointer shadow-xs"
             >
-              {loading
-                ? 'Menyimpan...'
-                : isSpouseMode
-                ? 'Simpan Pasangan'
-                : 'Simpan Node'}
+              {loading ? 'Menyimpan...' : addAnother && !isSpouseMode ? 'Simpan & Tambah Lagi' : 'Simpan ke Silsilah'}
             </button>
           </div>
         </form>

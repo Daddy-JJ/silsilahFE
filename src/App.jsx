@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   ReactFlow,
   Controls,
@@ -27,7 +27,6 @@ import { downloadImage } from './utils/exportImage';
 
 import Navbar from './components/Navbar';
 import CustomFamilyNode from './components/CustomFamilyNode';
-import TreeStatsWidget from './components/TreeStatsWidget';
 import MemberProfileDrawer from './components/MemberProfileDrawer';
 import MobileQuickFab from './components/MobileQuickFab';
 import AddMemberModal from './components/AddMemberModal';
@@ -50,13 +49,16 @@ import FeedbackModal from './components/FeedbackModal';
 import JumpEdge from './components/edges/JumpEdge';
 import KnotNode from './components/KnotNode';
 import { NODE_WIDTH, NODE_HEIGHT } from './utils/layout';
+import { getLineageHighlightSet } from './utils/lineageHighlight';
+import { WORKSPACE_THEMES, WORKSPACE_THEME_LIST, getSavedWorkspaceTheme, saveWorkspaceTheme } from './utils/workspaceThemes';
 
-import { Layers, Download } from 'lucide-react';
-import logoApp from './assets/logo-nexus.svg';
+import { AlertTriangle, Layers, Download, Loader2, Palette, Search, X } from 'lucide-react';
+import logoApp from './assets/logo-silsilah.svg';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isTreeLoading, setIsTreeLoading] = useState(false);
   const [limitModalConfig, setLimitModalConfig] = useState({
     isOpen: false,
     limitType: 'TREE_LIMIT',
@@ -84,6 +86,9 @@ export default function App() {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [rfInstance, setRfInstance] = useState(null);
+  const [highlightedMemberId, setHighlightedMemberId] = useState(null);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [mobileSearchQuery, setMobileSearchQuery] = useState('');
 
   // Modal & Drawer States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -107,22 +112,110 @@ export default function App() {
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
 
-  // Status Kedaluwarsa Membership Tahunan
-  const isPaidPlan = (currentTree?.max_members || 30) > 30 || currentTree?.membership_plan !== 'FREE';
+  const currentTreeIdRef = useRef(null);
+  const pendingOrderCheckRef = useRef(null);
+  const mainCanvasRef = useRef(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [workspaceTheme, setWorkspaceTheme] = useState(() => getSavedWorkspaceTheme());
+
+  const activeTheme = WORKSPACE_THEMES[workspaceTheme] || WORKSPACE_THEMES.daylight;
+  const handleChangeWorkspaceTheme = (themeId) => {
+    setWorkspaceTheme(themeId);
+    saveWorkspaceTheme(themeId);
+  };
+
+  const openAddChildForParent = useCallback(
+    (parentData, memberPool) => {
+      if (memberPool.length >= (currentTree?.max_members || 30)) {
+        openLimitModal('NODE_LIMIT');
+        return;
+      }
+      if (parentData.forcedAyahId && parentData.forcedIbuId) {
+        setAddModalPrefill({
+          ayah_id: parentData.forcedAyahId,
+          ibu_id: parentData.forcedIbuId,
+        });
+      } else {
+        const prefill = getSmartParentPrefill(parentData, memberPool);
+        setAddModalPrefill(prefill);
+      }
+      setAddModalMode('child');
+      setIsAddModalOpen(true);
+    },
+    [currentTree?.max_members, openLimitModal]
+  );
+
+  useEffect(() => {
+    currentTreeIdRef.current = currentTree?.id || null;
+  }, [currentTree?.id]);
+
+  // Pastikan bagan keluarga selalu berada di dalam viewport saat muat ulang maupun perubahan ukuran layar (termasuk mobile 390px)
+  useEffect(() => {
+    if (!rfInstance || nodes.length === 0) return;
+    let rafId = null;
+    let timerId = setTimeout(() => {
+      rfInstance.fitView({ padding: 0.22, duration: 220 });
+    }, 80);
+
+    const container = mainCanvasRef.current;
+    let ro = null;
+    if (container && typeof ResizeObserver !== 'undefined') {
+      let lastWidth = container.clientWidth;
+      ro = new ResizeObserver((entries) => {
+        const nextWidth = entries[0]?.contentRect?.width ?? 0;
+        if (Math.abs(nextWidth - lastWidth) > 36) {
+          lastWidth = nextWidth;
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(() => {
+            rfInstance.fitView({ padding: 0.22, duration: 200 });
+          });
+        }
+      });
+      ro.observe(container);
+    }
+
+    return () => {
+      clearTimeout(timerId);
+      if (rafId) cancelAnimationFrame(rafId);
+      ro?.disconnect();
+    };
+  }, [rfInstance, nodes.length]);
+
+  // Status Kedaluwarsa Membership Tahunan (sumber kebenaran mutlak dari API/DB)
+  const isPaidPlan =
+    (currentTree?.max_members || 30) > 30 ||
+    Boolean(currentTree?.membership_plan && currentTree.membership_plan !== 'FREE');
   const subExpiresStr =
     currentTree?.membership_expires_at ||
     currentTree?.subscription_expires_at ||
-    (typeof window !== 'undefined' && currentTree?.id
-      ? localStorage.getItem(`silsilah_sub_${currentTree.id}`)
-      : null);
-  const isExpired = useMemo(() => {
-    if (!currentTree) return false;
-    if (currentTree.membership_status === 'EXPIRED') return true;
-    if (currentTree.membership_status === 'LIFETIME' || currentTree.membership_plan === 'FREE') return false;
-    if (!isPaidPlan || !subExpiresStr) return false;
+    null;
+
+  const { isExpired, daysUntilExpiry } = useMemo(() => {
+    if (!currentTree) return { isExpired: false, daysUntilExpiry: null };
+    if (currentTree.is_expired || currentTree.membership_status === 'EXPIRED') {
+      return { isExpired: true, daysUntilExpiry: 0 };
+    }
+    if (
+      currentTree.membership_status === 'LIFETIME' ||
+      currentTree.membership_plan === 'FREE' ||
+      !isPaidPlan ||
+      !subExpiresStr
+    ) {
+      return { isExpired: false, daysUntilExpiry: null };
+    }
     const expDate = new Date(subExpiresStr);
-    return !isNaN(expDate.getTime()) && expDate.getTime() < Date.now();
-  }, [currentTree, isPaidPlan, subExpiresStr]);
+    if (Number.isNaN(expDate.getTime())) {
+      return { isExpired: false, daysUntilExpiry: null };
+    }
+    const diffMs = expDate.getTime() - nowMs;
+    if (diffMs < 0) {
+      return { isExpired: true, daysUntilExpiry: 0 };
+    }
+    return {
+      isExpired: false,
+      daysUntilExpiry: Math.ceil(diffMs / (1000 * 60 * 60 * 24)),
+    };
+  }, [currentTree, isPaidPlan, subExpiresStr, nowMs]);
 
   // Profile Drawer State
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -152,7 +245,7 @@ export default function App() {
     []
   );
 
-  // Deteksi jika pengguna membuka link reset password (?reset_token=...&email=...) atau undangan (?invite=...&email=...)
+  // Deteksi query link reset password (?reset_token=...), undangan (?invite=...), atau kembalian pembayaran (?payment=finish&orderId=...)
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -164,6 +257,12 @@ export default function App() {
         setIsResetPasswordOpen(true);
         window.history.replaceState({}, document.title, window.location.pathname);
         return;
+      }
+
+      const orderIdParam = params.get('orderId') || params.get('merchantOrderId');
+      if (orderIdParam) {
+        pendingOrderCheckRef.current = orderIdParam;
+        window.history.replaceState({}, document.title, window.location.pathname);
       }
 
       const inviteToken = params.get('invite');
@@ -261,12 +360,14 @@ export default function App() {
   }, []);
 
   // 2. Ambil daftar pohon pengguna (Multi-Universe)
-  const loadTrees = async () => {
+  const loadTrees = async (preferredTreeId = null) => {
+    setNowMs(Date.now());
     try {
       const res = await api.trees.getUserTrees();
       if (res.success && res.data.length > 0) {
         setTrees(res.data);
-        const active = res.data[0];
+        const targetId = preferredTreeId || currentTreeIdRef.current;
+        const active = (targetId && res.data.find((t) => t.id === targetId)) || res.data[0];
         setCurrentTree(active);
         loadTreeData(active.id);
       } else {
@@ -279,11 +380,49 @@ export default function App() {
     }
   };
 
+  // Revalidasi transaksi pending saat kembali dari gateway pembayaran / reload halaman
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    const pendingOrderId =
+      pendingOrderCheckRef.current ||
+      (typeof window !== 'undefined' ? sessionStorage.getItem('silsilah_pending_order') : null);
+    if (!pendingOrderId) return;
+    pendingOrderCheckRef.current = null;
+
+    let cancelled = false;
+    api.payments
+      .getTransactionStatus(pendingOrderId)
+      .then(async (res) => {
+        if (cancelled || !res?.success || !res?.data) return;
+        sessionStorage.removeItem('silsilah_pending_order');
+        if (res.data.status === 'SUCCESS') {
+          showNotification('Pembayaran terkonfirmasi! Paket silsilah Anda kini aktif.');
+          await loadTrees(res.data.tree_id || currentTreeIdRef.current);
+        } else if (res.data.status === 'FAILED') {
+          showNotification('Transaksi pembayaran tidak berhasil atau dibatalkan.', 'error');
+        } else {
+          showNotification(
+            `Status transaksi ${pendingOrderId} masih menunggu pembayaran. Cek riwayat di Pengaturan Akun.`,
+            'error'
+          );
+        }
+      })
+      .catch(() => {
+        sessionStorage.removeItem('silsilah_pending_order');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id]);
+
   // 3. Ambil data visualisasi canvas dan anggota
   const loadTreeData = useCallback(
     async (treeId) => {
       if (!treeId) return;
 
+      setIsTreeLoading(true);
       try {
         const [canvasRes, membersRes, approvalsRes, marriagesRes] = await Promise.all([
           api.members.getCanvas(treeId),
@@ -328,23 +467,7 @@ export default function App() {
                   setAddModalMode('spouse');
                   setIsAddModalOpen(true);
                 },
-                onAddChild: (parentData) => {
-                  if (rawMembers.length >= (currentTree?.max_members || 30)) {
-                    openLimitModal('NODE_LIMIT');
-                    return;
-                  }
-                  if (parentData.forcedAyahId && parentData.forcedIbuId) {
-                    setAddModalPrefill({
-                      ayah_id: parentData.forcedAyahId,
-                      ibu_id: parentData.forcedIbuId,
-                    });
-                  } else {
-                    const prefill = getSmartParentPrefill(parentData, rawMembers);
-                    setAddModalPrefill(prefill);
-                  }
-                  setAddModalMode('child');
-                  setIsAddModalOpen(true);
-                },
+                onAddChild: (parentData) => openAddChildForParent(parentData, rawMembers),
               },
             };
           });
@@ -361,9 +484,9 @@ export default function App() {
               sourceHandle: 'parent-bottom',
               targetHandle: 'child-top',
               style: {
-                stroke: isAyah ? '#18181b' : '#a1a1aa',
-                strokeWidth: isAyah ? 2 : 1.5,
-                strokeDasharray: isAyah ? 'none' : '5 5',
+                stroke: isAyah ? '#0284C7' : '#DB2777',
+                strokeWidth: isAyah ? 2 : 1.75,
+                strokeDasharray: isAyah ? 'none' : '5 4',
               },
             };
           });
@@ -400,12 +523,12 @@ export default function App() {
           const KNOT_SIZE = 24;
 
           const LINEAGE_COLORS = [
-            '#18181b', // Zinc 900 (Hitam - Utama)
-            '#2563eb', // Blue 600
-            '#059669', // Emerald 600
-            '#7c3aed', // Violet 600
-            '#e11d48', // Rose 600
-            '#0891b2', // Cyan 600
+            '#2563EB', // Sky Cobalt
+            '#059669', // Fresh Emerald
+            '#D97706', // Warm Amber
+            '#7C3AED', // Clear Violet
+            '#E11D48', // Soft Rose
+            '#0891B2', // Bright Cyan
           ];
 
           let knotIndex = 0;
@@ -647,10 +770,10 @@ export default function App() {
                 target: rightId,
                 targetHandle: 'spouse-left',
                 type: 'jumpEdge',
-                style: { stroke: '#f59e0b', strokeWidth: 2 },
-                label: '💍',
-                labelStyle: { fill: '#78350f', fontWeight: 800, fontSize: 10, fontFamily: 'monospace' },
-                labelBgStyle: { fill: '#fef3c7', stroke: '#f59e0b', strokeWidth: 1 },
+                style: { stroke: '#D97706', strokeWidth: 2 },
+                label: '•',
+                labelStyle: { fill: '#B45309', fontWeight: 800, fontSize: 12, fontFamily: 'monospace' },
+                labelBgStyle: { fill: '#FCFBF7', stroke: '#D97706', strokeWidth: 1.2 },
               };
             });
 
@@ -680,6 +803,8 @@ export default function App() {
         }
       } catch (err) {
         showNotification(err.message, 'error');
+      } finally {
+        setIsTreeLoading(false);
       }
     },
     [setNodes, setEdges, activeMemberProfile, rfInstance, currentTree]
@@ -688,9 +813,93 @@ export default function App() {
   // Handler Manual: Menata ulang posisi pohon secara otomatis (Re-layout)
   const handleRelayout = useCallback(() => {
     if (!currentTree) return;
+    setHighlightedMemberId(null);
     loadTreeData(currentTree.id);
     showNotification('Tata letak silsilah berhasil dirapikan.');
   }, [currentTree, loadTreeData]);
+
+  // Computed Lineage Highlight (non-destructive overlay on dragged positions)
+  const highlightSet = useMemo(
+    () => getLineageHighlightSet(highlightedMemberId, membersList, marriagesList),
+    [highlightedMemberId, membersList, marriagesList]
+  );
+
+  const renderedNodes = useMemo(() => {
+    if (!highlightSet) return nodes;
+    return nodes.map((n) => {
+      if (n.type === 'knotNode') {
+        const isKnotRelevant =
+          highlightSet.has(n.data?.ayahId) && highlightSet.has(n.data?.ibuId);
+        return { ...n, data: { ...n.data, isDimmed: !isKnotRelevant } };
+      }
+      const inLineage = highlightSet.has(n.id);
+      return {
+        ...n,
+        data: {
+          ...n.data,
+          isHighlighted: inLineage,
+          isDimmed: !inLineage,
+        },
+      };
+    });
+  }, [nodes, highlightSet]);
+
+  const renderedEdges = useMemo(() => {
+    if (!highlightSet) return edges;
+    return edges.map((e) => {
+      const sourceIn =
+        highlightSet.has(e.source) ||
+        (e.source?.startsWith('knot_') &&
+          e.source
+            .replace('knot_', '')
+            .split('_')
+            .every((idPart) => highlightSet.has(idPart)));
+      const targetIn =
+        highlightSet.has(e.target) ||
+        (e.target?.startsWith('knot_') &&
+          e.target
+            .replace('knot_', '')
+            .split('_')
+            .every((idPart) => highlightSet.has(idPart)));
+      const active = sourceIn && targetIn;
+      return {
+        ...e,
+        style: {
+          ...e.style,
+          opacity: active ? 1 : 0.16,
+        },
+      };
+    });
+  }, [edges, highlightSet]);
+
+  const handleSelectSearchMember = useCallback(
+    (member) => {
+      if (!member) return;
+      setHighlightedMemberId(member.id);
+      setActiveMemberProfile(member);
+      setIsDrawerOpen(true);
+      setIsMobileSearchOpen(false);
+      setMobileSearchQuery('');
+      if (rfInstance) {
+        try {
+          rfInstance.fitView({
+            nodes: [{ id: member.id }],
+            duration: 450,
+            maxZoom: 1.15,
+            padding: 0.4,
+          });
+        } catch (err) {
+          console.error('Zoom to member error:', err);
+        }
+      }
+    },
+    [rfInstance]
+  );
+
+  const highlightedMember = useMemo(
+    () => (highlightedMemberId ? membersList.find((m) => m.id === highlightedMemberId) || null : null),
+    [highlightedMemberId, membersList]
+  );
 
   // Handler Login / Register
   const handleLoginSuccess = async (type, payload) => {
@@ -720,6 +929,9 @@ export default function App() {
 
   const handleLogout = () => {
     setToken(null);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('silsilah_pending_order');
+    }
     setCurrentUser(null);
     setTrees([]);
     setCurrentTree(null);
@@ -749,17 +961,18 @@ export default function App() {
           await api.marriages.addMarriage(newTree.id, maleId, femaleId).catch(() => {});
         }
       }
-      showNotification(`Semesta "${newTree.nama_silsilah}" berhasil diinisialisasi!`);
-      await loadTrees();
+      showNotification(`Pohon keluarga "${newTree.nama_silsilah}" siap digunakan!`);
+      setIsOnboardingOpen(false);
+      await loadTrees(newTree.id);
     }
   };
 
   // Handler Tambah Anggota
   const handleAddMember = async (memberData) => {
-    if (!currentTree) return;
+    if (!currentTree) return false;
     if (membersList.length >= (currentTree?.max_members || 30)) {
       openLimitModal('NODE_LIMIT');
-      return;
+      return false;
     }
 
     try {
@@ -773,15 +986,24 @@ export default function App() {
           const femaleId = existingMember.jenis_kelamin === 'L' ? newMember.id : existingMember.id;
           await api.marriages.addMarriage(currentTree.id, maleId, femaleId).catch(() => {});
         }
-        showNotification(`Node "${res.data.nama_lengkap}" berhasil ditambahkan.`);
+        showNotification(`Anggota "${res.data.nama_lengkap}" berhasil ditambahkan.`);
         await loadTreeData(currentTree.id);
+        return true;
       }
+      return false;
     } catch (err) {
-      if (err.message && err.message.includes('Under development')) {
+      if (
+        err.message &&
+        (err.message.includes('Batas') ||
+          err.message.includes('kapasitas') ||
+          err.message.includes('maksimal') ||
+          err.message.includes('Under development'))
+      ) {
         openLimitModal('NODE_LIMIT', err.message);
       } else {
         showNotification(err.message, 'error');
       }
+      return false;
     }
   };
 
@@ -848,7 +1070,7 @@ export default function App() {
       if (res.success) {
         showNotification(
           action === 'APPROVED'
-            ? 'Usulan disetujui & versi data dinaikkan.'
+            ? 'Usulan disetujui dan langsung diterapkan ke bagan.'
             : 'Usulan perubahan ditolak.'
         );
         await loadTreeData(currentTree.id);
@@ -863,7 +1085,8 @@ export default function App() {
     const ownedTrees = trees.filter(
       (t) => t.role === 'ADMIN_UTAMA' || t.created_by_user_id === currentUser?.id
     );
-    if (ownedTrees.length >= 1) {
+    const maxAllowedTrees = Math.max(1, ...ownedTrees.map((t) => Number(t.max_trees || 1)));
+    if (ownedTrees.length >= maxAllowedTrees) {
       openLimitModal('TREE_LIMIT');
       return;
     }
@@ -871,11 +1094,17 @@ export default function App() {
     try {
       const res = await api.trees.createTree(treeData);
       if (res.success) {
-        showNotification(`Semesta "${res.data.nama_silsilah}" berhasil dibuat!`);
-        await loadTrees();
+        showNotification(`Pohon keluarga "${res.data.nama_silsilah}" berhasil dibuat!`);
+        await loadTrees(res.data?.id || null);
       }
     } catch (err) {
-      if (err.message && err.message.includes('Under development')) {
+      if (
+        err.message &&
+        (err.message.includes('Batas') ||
+          err.message.includes('kuota') ||
+          err.message.includes('maksimal') ||
+          err.message.includes('Under development'))
+      ) {
         openLimitModal('TREE_LIMIT', err.message);
       } else {
         showNotification(err.message, 'error');
@@ -902,57 +1131,18 @@ export default function App() {
     }
   };
 
-  // Handler Sukses Pembayaran Upgrade via Duitku Pop
-  const handleUpgradeSuccess = async (paymentResult) => {
+  // Handler Sukses Pembayaran Upgrade via Duitku Pop / Simulator Lokal
+  const handleUpgradeSuccess = async () => {
     if (!currentTree) return;
     try {
       const res = await api.trees.getTreeById(currentTree.id);
       if (res.success && res.data) {
         setCurrentTree(res.data);
       }
-      await loadTrees();
+      await loadTrees(currentTree.id);
     } catch (err) {
       console.error('Gagal menyinkronkan data pohon setelah upgrade:', err);
-    }
-    // Optimistic fallback update jika backend webhook masih memproses
-    if (paymentResult?.targetMaxMembers) {
-      const expiresAt =
-        paymentResult.subscriptionExpiresAt ||
-        new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-      const planCode =
-        paymentResult.planCode ||
-        (paymentResult.targetMaxMembers >= 200 ? 'DINASTI' : 'KELUARGA_BESAR');
-      const planName =
-        paymentResult.planName ||
-        (paymentResult.targetMaxMembers >= 200 ? 'Paket Dinasti' : 'Paket Keluarga Besar');
-
-      const updatedFields = {
-        max_members: paymentResult.targetMaxMembers,
-        membership_plan: planCode,
-        membership_status: 'ACTIVE',
-        membership_expires_at: expiresAt,
-        subscription_expires_at: expiresAt,
-        plan_name: planName,
-      };
-
-      setCurrentTree((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...updatedFields,
-            }
-          : prev
-      );
-      setTrees((prev) =>
-        prev.map((t) =>
-          t.id === currentTree.id
-            ? {
-                ...t,
-                ...updatedFields,
-              }
-            : t
-        )
-      );
+      showNotification('Gagal menyinkronkan status paket terbaru dari server.', 'error');
     }
   };
 
@@ -996,17 +1186,30 @@ export default function App() {
   }
 
   return (
-    <div className="w-full h-dvh min-h-dvh flex flex-col bg-[#f4f4f5] overflow-hidden font-sans">
+    <div
+      data-workspace-theme={workspaceTheme}
+      className="workspace-shell w-full h-dvh min-h-dvh flex flex-col bg-[var(--ws-canvas-bg,#F8FAFC)] overflow-hidden font-body text-[var(--ws-ink,#1E293B)] transition-colors duration-200"
+    >
       {/* Toast Notification */}
       {notification && (
         <div
-          className={`fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded border text-xs font-mono font-bold uppercase tracking-wider shadow-lg animate-in slide-in-from-bottom-5 duration-200 ${
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-2.5 rounded-[8px] border text-xs font-display font-bold shadow-lg animate-in slide-in-from-bottom-5 duration-200 ${
             notification.type === 'error'
-              ? 'bg-rose-950 text-rose-100 border-rose-800'
-              : 'bg-zinc-900 text-[#f7e043] border-zinc-700'
+              ? 'bg-[#FFF1F2] text-[#9F1239] border-[#FDA4AF]'
+              : 'bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] border-[var(--ws-accent,#0369A1)]'
           }`}
         >
-          {notification.message}
+          <span>{notification.message}</span>
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            aria-label="Tutup notifikasi"
+            className="p-0.5 rounded hover:bg-[var(--ws-surface-muted,#F1F5F9)] transition-colors cursor-pointer ml-1"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -1015,6 +1218,7 @@ export default function App() {
         trees={trees}
         currentTree={currentTree}
         onSelectTree={(tree) => {
+          setHighlightedMemberId(null);
           setCurrentTree(tree);
           loadTreeData(tree.id);
         }}
@@ -1042,92 +1246,176 @@ export default function App() {
         onLogout={handleLogout}
         memberCount={membersList.length}
         maxMembers={currentTree?.max_members || 30}
-        onOpenLimitModal={openLimitModal}
+        isExpired={isExpired}
+        daysUntilExpiry={daysUntilExpiry}
         onOpenSuperAdmin={() => setIsSuperAdminOpen(true)}
         onOpenUserPanel={() => setIsUserPanelOpen(true)}
         onOpenUpgrade={() => setIsUpgradeOpen(true)}
         onOpenFeedback={() => setIsFeedbackOpen(true)}
+        members={membersList}
+        onSelectSearchMember={handleSelectSearchMember}
+        highlightedMemberId={highlightedMemberId}
+        onClearHighlight={() => setHighlightedMemberId(null)}
+        workspaceTheme={workspaceTheme}
+        onChangeWorkspaceTheme={handleChangeWorkspaceTheme}
       />
 
-      {/* Banner Peringatan Langganan Tahunan Kedaluwarsa */}
-      {isExpired && (
-        <div className="bg-amber-400 text-black px-4 py-2 border-b border-amber-500 flex items-center justify-between text-xs font-mono font-bold z-20 shrink-0 shadow-xs">
+      {/* Banner Peringatan Langganan Tahunan Kedaluwarsa atau Mendekati H-14 */}
+      {isExpired ? (
+        <div className="bg-[#FEF3C7] text-[#171D22] px-4 py-2 border-b-[1.25px] border-[#D97706] flex items-center justify-between text-xs font-display font-semibold z-20 shrink-0">
           <div className="flex items-center gap-2 truncate">
-            <span className="text-base">⚠️</span>
+            <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0" />
             <span className="truncate">
-              Masa aktif langganan tahunan pohon ini telah kedaluwarsa. Fitur penambahan anggota baru dialihkan sementara ke mode lihat (read-only).
+              Masa aktif paket langganan pohon ini telah berakhir. Penambahan anggota baru sementara dialihkan ke mode baca.
             </span>
           </div>
           {currentTree?.role === 'ADMIN_UTAMA' && (
             <button
               type="button"
               onClick={() => setIsUpgradeOpen(true)}
-              className="ml-3 px-3 py-1 bg-zinc-900 hover:bg-black text-[#f7e043] rounded uppercase text-[10px] font-black tracking-wider transition-all shrink-0 cursor-pointer shadow-xs"
+              className="ml-3 px-3 py-1 bg-[#B95629] hover:bg-[#9E4720] text-[#FCFBF7] rounded-[4px] font-display uppercase text-[10px] font-bold tracking-wider transition-all shrink-0 cursor-pointer"
             >
-              Perpanjang Langganan
+              Perpanjang Paket
             </button>
           )}
         </div>
+      ) : (
+        isPaidPlan &&
+        daysUntilExpiry !== null &&
+        daysUntilExpiry <= 14 && (
+          <div className="bg-[#FEF7EC] text-[#171D22] px-4 py-1.5 border-b border-[#D97706]/45 flex items-center justify-between text-xs font-display font-semibold z-20 shrink-0">
+            <div className="flex items-center gap-2 truncate">
+              <AlertTriangle className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+              <span className="truncate font-body">
+                Paket langganan pohon ini akan berakhir dalam{' '}
+                <strong className="font-display tabular-nums text-[#92400E]">
+                  {daysUntilExpiry} hari
+                </strong>
+                . Perpanjang lebih awal agar penambahan anggota tetap lancar.
+              </span>
+            </div>
+            {currentTree?.role === 'ADMIN_UTAMA' && (
+              <button
+                type="button"
+                onClick={() => setIsUpgradeOpen(true)}
+                className="ml-3 px-2.5 py-1 border border-[#B95629] bg-[#FCFBF7] hover:bg-[#B95629] text-[#B95629] hover:text-[#FCFBF7] rounded-[4px] font-display text-[10px] font-bold tracking-wider uppercase transition-all shrink-0 cursor-pointer"
+              >
+                Perpanjang
+              </button>
+            )}
+          </div>
+        )
       )}
 
       {/* Area Canvas Interaktif React Flow */}
-      <main className="flex-1 w-full h-full relative min-h-0">
-        {/* Floating Overview Widget — hidden on short viewports (HP landscape) */}
-        {currentTree && (
-          <div className="[@media(max-height:500px)]:hidden">
-            <TreeStatsWidget
-              currentTree={currentTree}
-              treeName={currentTree.nama_silsilah}
-              members={membersList}
-              pendingCount={approvalsList.length}
-              maxMembers={currentTree.max_members || 30}
-              onOpenUpgrade={() => setIsUpgradeOpen(true)}
-            />
-          </div>
-        )}
-
-        {/* Floating Center Control: Tombol Rapikan Layout */}
+      <main ref={mainCanvasRef} className="flex-1 w-full h-full relative min-h-0">
+        {/* Floating Center Control: Rapikan Bagan + Pill Sorotan Jalur (Desktop & Mobile) */}
         {nodes.length > 0 && (
-          <div className="hidden sm:flex absolute top-2 [@media(min-height:501px)]:top-4 left-1/2 -translate-x-1/2 z-10 items-center">
+          <div className="flex absolute top-2.5 [@media(min-height:501px)]:sm:top-4 left-1/2 -translate-x-1/2 z-10 items-center gap-2 max-w-[calc(100%-1.5rem)]">
             <button
               type="button"
               onClick={handleRelayout}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-white/95 backdrop-blur-xs border border-zinc-300 hover:border-zinc-900 hover:bg-white text-zinc-800 text-xs font-mono font-bold uppercase tracking-wider shadow-xs transition-all"
-              title="Susun ulang diagram silsilah dari atas ke bawah secara otomatis"
+              className="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-[6px] bg-[var(--ws-surface,#FFFFFF)] border border-[var(--ws-card-border,#CBD5E1)] hover:border-[var(--ws-accent,#0369A1)] hover:bg-[var(--ws-surface-muted,#F1F5F9)] text-[var(--ws-ink,#1E293B)] text-xs font-display font-bold shadow-xs transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ws-focus-ring,#0284C7)] cursor-pointer whitespace-nowrap"
+              title="Rapikan susunan kartu keluarga otomatis dari atas ke bawah"
             >
-              <Layers className="w-3.5 h-3.5 text-zinc-600" />
-              <span>Rapikan Layout</span>
+              <Layers className="w-3.5 h-3.5 text-[var(--ws-accent,#0369A1)]" />
+              <span>Rapikan Bagan</span>
             </button>
+            {highlightedMember && (
+              <div className="flex items-center gap-2 rounded-[6px] border border-[#2563EB] bg-[#EFF6FF] px-3 py-1.5 text-xs font-display font-bold text-[#1D4ED8] shadow-xs">
+                <span className="max-w-[140px] sm:max-w-[160px] truncate">
+                  Jalur: {highlightedMember.nama_lengkap}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHighlightedMemberId(null)}
+                  className="rounded px-1.5 py-0.5 text-[10px] bg-[#1D4ED8] text-[#FFFFFF] hover:bg-[#1E40AF] cursor-pointer"
+                  title="Tampilkan semua anggota"
+                >
+                  Reset
+                </button>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Floating Right Actions: Ekspor */}
+        {/* Floating Right Actions: Pemilih Tema Kanvas + Ekspor */}
         {nodes.length > 0 && (
           <div className="hidden sm:flex absolute top-2 [@media(min-height:501px)]:top-4 right-4 z-10 items-center gap-2">
+            {/* Compact Workspace Theme Switcher (Desktop) */}
+            <div
+              className="hidden lg:flex items-center gap-1 rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] px-2 py-1 shadow-xs"
+              role="group"
+              aria-label="Pilih tema warna kanvas"
+            >
+              <Palette className="w-3.5 h-3.5 text-[var(--ws-accent,#0369A1)] mr-0.5 shrink-0" />
+              {WORKSPACE_THEME_LIST.map((themeItem) => {
+                const isSelected = workspaceTheme === themeItem.id;
+                return (
+                  <button
+                    key={themeItem.id}
+                    type="button"
+                    onClick={() => handleChangeWorkspaceTheme(themeItem.id)}
+                    className={`inline-flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-[11px] font-display transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-[var(--ws-surface-muted,#F1F5F9)] font-bold text-[var(--ws-ink,#1E293B)] border'
+                        : 'text-[var(--ws-ink-muted,#64748B)] hover:bg-[var(--ws-surface-muted,#F1F5F9)] hover:text-[var(--ws-ink,#1E293B)] border border-transparent'
+                    }`}
+                    style={isSelected ? { borderColor: themeItem.swatchAccent } : undefined}
+                    title={`${themeItem.label} — ${themeItem.shortDesc}`}
+                    aria-pressed={isSelected}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border shrink-0"
+                      style={{
+                        backgroundColor: themeItem.swatchBg,
+                        borderColor: themeItem.swatchAccent,
+                        boxShadow: `inset 0 0 0 2px ${themeItem.swatchAccent}`,
+                      }}
+                    />
+                    <span>{themeItem.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <button
               type="button"
               onClick={async () => {
                 try {
-                  await downloadImage(getNodesBounds, getViewportForBounds, nodes, 'png', currentTree?.nama_silsilah || 'Keluarga');
+                  await downloadImage(
+                    getNodesBounds,
+                    getViewportForBounds,
+                    nodes,
+                    'png',
+                    currentTree?.nama_silsilah || 'Keluarga',
+                    activeTheme.canvasBg
+                  );
                   showNotification('Mengekspor gambar beresolusi tinggi...');
                 } catch (e) {
                   showNotification(e.message || 'Gagal mengekspor gambar.', 'error');
                 }
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white/95 backdrop-blur-xs border border-zinc-300 hover:border-zinc-900 hover:bg-white text-zinc-800 text-xs font-mono font-bold uppercase tracking-wider shadow-xs transition-all"
-              title="Unduh visualisasi silsilah dalam resolusi tinggi (PNG)"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--ws-surface,#FFFFFF)] border border-[var(--ws-card-border,#CBD5E1)] hover:border-[var(--ws-accent,#0369A1)] hover:bg-[var(--ws-surface-muted,#F1F5F9)] text-[var(--ws-ink,#1E293B)] text-xs font-display font-bold shadow-xs transition-all cursor-pointer"
+              title="Unduh bagan keluarga sebagai gambar tajam siap cetak (PNG)"
             >
-              <Download className="w-3.5 h-3.5 text-zinc-600" />
-              <span>Ekspor PNG</span>
+              <Download className="w-3.5 h-3.5 text-[var(--ws-accent,#0369A1)]" />
+              <span>Unduh PNG</span>
             </button>
             <button
               type="button"
-              onClick={() => exportTreeAsHTML(nodes, edges, currentTree?.nama_silsilah || 'Keluarga')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white/95 backdrop-blur-xs border border-zinc-300 hover:border-zinc-900 hover:bg-white text-zinc-800 text-xs font-mono font-bold uppercase tracking-wider shadow-xs transition-all"
-              title="Unduh silsilah dalam format HTML statis untuk dicetak"
+              onClick={() =>
+                exportTreeAsHTML(nodes, edges, currentTree?.nama_silsilah || 'Keluarga', {
+                  canvasBg: activeTheme.canvasBg,
+                  accent: activeTheme.accent,
+                  accentHover: activeTheme.accent,
+                })
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--ws-surface,#FFFFFF)] border border-[var(--ws-card-border,#CBD5E1)] hover:border-[var(--ws-accent,#0369A1)] hover:bg-[var(--ws-surface-muted,#F1F5F9)] text-[var(--ws-ink,#1E293B)] text-xs font-display font-bold shadow-xs transition-all cursor-pointer"
+              title="Simpan berkas silsilah interaktif agar bisa dibuka tanpa internet (HTML)"
             >
-              <Download className="w-3.5 h-3.5 text-zinc-600" />
-              <span>Ekspor HTML</span>
+              <Download className="w-3.5 h-3.5 text-[#047857]" />
+              <span>Simpan Offline</span>
             </button>
           </div>
         )}
@@ -1135,46 +1423,48 @@ export default function App() {
         {/* State Kosong */}
         {nodes.length === 0 ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center z-5 select-none">
-            <img
-              src={logoApp}
-              alt="Logo Silsilah"
-              className="w-16 h-16 object-contain rounded-xl mb-3 shadow-sm"
-            />
-            <h2 className="text-base font-black uppercase tracking-wider text-zinc-900 mb-1">
-              {currentTree ? currentTree.nama_silsilah : 'Belum Ada Semesta Terpilih'}
-            </h2>
-            <p className="text-xs font-mono text-zinc-500 max-w-sm mb-4">
-              Canvas kosong. Mulai tambahkan leluhur pertama untuk membangun pohon silsilah keluarga.
-            </p>
-            <div className="flex items-center gap-2">
-              {['ADMIN_UTAMA', 'KONTRIBUTOR'].includes(currentTree?.role) && (
+            <div className="max-w-sm rounded-[10px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] p-6 shadow-[0_14px_32px_-12px_rgba(15,23,42,0.14)]">
+              <img
+                src={logoApp}
+                alt="Logo Silsilah Keluarga Indonesia"
+                className="mx-auto mb-3 h-14 w-14 object-contain"
+              />
+              <h2 className="font-display mb-1.5 text-base font-bold uppercase tracking-tight text-[var(--ws-ink,#1E293B)]">
+                {currentTree ? currentTree.nama_silsilah : 'Belum Ada Pohon Terpilih'}
+              </h2>
+              <p className="font-body mb-5 text-xs leading-relaxed text-[var(--ws-ink-muted,#64748B)]">
+                Bagan keluarga masih kosong. Tambahkan anggota leluhur pertama untuk mulai menyusun silsilah keluarga.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {['ADMIN_UTAMA', 'KONTRIBUTOR'].includes(currentTree?.role) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddModalPrefill({});
+                      setAddModalMode('default');
+                      setIsAddModalOpen(true);
+                    }}
+                    className="font-display rounded-[6px] bg-[var(--ws-accent,#0369A1)] px-4 py-2 text-xs font-bold text-[#FFFFFF] transition hover:bg-[var(--ws-accent-hover,#075985)] cursor-pointer shadow-xs"
+                  >
+                    + Tambah Leluhur Pertama
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    setAddModalPrefill({});
-                    setAddModalMode('default');
-                    setIsAddModalOpen(true);
-                  }}
-                  className="px-4 py-2 bg-zinc-900 hover:bg-black text-[#f7e043] text-xs font-mono font-bold uppercase tracking-wider rounded transition-colors shadow-xs"
+                  onClick={() => setIsGuideOpen(true)}
+                  className="font-display rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] px-4 py-2 text-xs font-bold text-[var(--ws-ink,#1E293B)] transition hover:bg-[var(--ws-surface-hover,#F8FAFC)] cursor-pointer"
                 >
-                  + Tambah Leluhur Pertama
+                  Panduan Kanvas
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setIsGuideOpen(true)}
-                className="px-4 py-2 bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-700 text-xs font-mono font-bold uppercase tracking-wider rounded transition-colors"
-              >
-                Buku Panduan UX (?)
-              </button>
+              </div>
             </div>
           </div>
         ) : null}
 
         {/* Canvas React Flow dengan Gestur Mobile & Touch Support */}
         <ReactFlow
-          nodes={nodes}
-          edges={edges}
+          nodes={renderedNodes}
+          edges={renderedEdges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           nodeTypes={nodeTypes}
@@ -1187,10 +1477,17 @@ export default function App() {
           panOnScroll={true} // Memungkinkan geser canvas pakai 2 jari di trackpad (scroll)
           zoomOnPinch={true}
           zoomOnScroll={false} // Matikan zoom via scroll biasa agar tidak bertabrakan dengan panOnScroll (zoom tetap bisa via pinch)
-          minZoom={0.15}
+          minZoom={0.1}
           maxZoom={2.5}
-          className="bg-[#f4f4f5]"
+          className="transition-colors duration-200"
+          style={{ backgroundColor: activeTheme.canvasBg }}
         >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={activeTheme.gridGap}
+            size={activeTheme.gridSize}
+            color={activeTheme.gridColor}
+          />
           <Controls
             position="bottom-left"
             showInteractive={false}
@@ -1201,13 +1498,23 @@ export default function App() {
             position="bottom-right"
             zoomable
             pannable
-            maskColor="rgba(24, 24, 27, 0.32)"
-            maskStrokeColor="#f59e0b"
-            maskStrokeWidth={3}
-            nodeColor={(n) => (n.data?.jenis_kelamin === 'L' ? '#18181b' : '#71717a')}
+            maskColor={activeTheme.minimapMask}
+            maskStrokeColor={activeTheme.accent}
+            maskStrokeWidth={2.5}
+            nodeColor={(n) => (n.data?.jenis_kelamin === 'L' ? '#2563EB' : '#E11D48')}
             className="hidden md:block [@media(max-height:500px)]:hidden"
           />
         </ReactFlow>
+
+        {/* Loading Overlay saat pergantian semesta pohon silsilah */}
+        {isTreeLoading && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[var(--ws-canvas-bg,#F8FAFC)]/75 animate-in fade-in duration-150 pointer-events-none">
+            <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-[8px] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] shadow-lg text-xs font-display font-bold border border-[var(--ws-card-border,#CBD5E1)]">
+              <Loader2 className="w-4 h-4 text-[var(--ws-accent,#0369A1)] animate-spin" />
+              <span>Memuat Peta Silsilah...</span>
+            </div>
+          </div>
+        )}
 
         {/* Mobile Floating Action Button (FAB) */}
         <MobileQuickFab
@@ -1236,8 +1543,71 @@ export default function App() {
           onOpenAboutFaq={() => setIsAboutFaqOpen(true)}
           onOpenUpgrade={() => setIsUpgradeOpen(true)}
           onOpenFeedback={() => setIsFeedbackOpen(true)}
+          onOpenSearch={() => setIsMobileSearchOpen(true)}
           pendingCount={approvalsList.length}
         />
+
+        {/* Modal Pencarian Cepat Mobile */}
+        {isMobileSearchOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-start justify-center bg-[#0F172A]/45 p-4 pt-16 backdrop-blur-[1px]"
+            onClick={() => setIsMobileSearchOpen(false)}
+          >
+            <div
+              className="w-full max-w-md overflow-hidden rounded-[10px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] shadow-[0_24px_48px_-16px_rgba(15,23,42,0.22)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2 border-b border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] px-3.5 py-2.5">
+                <Search className="h-4 w-4 text-[var(--ws-accent,#0369A1)]" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={mobileSearchQuery}
+                  onChange={(e) => setMobileSearchQuery(e.target.value)}
+                  placeholder="Ketik nama anggota keluarga..."
+                  className="font-body flex-1 rounded-[4px] bg-transparent px-1 py-0.5 text-sm text-[var(--ws-ink,#1E293B)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ws-focus-ring,#0284C7)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsMobileSearchOpen(false)}
+                  className="p-1 text-[var(--ws-ink-muted,#64748B)] hover:text-[var(--ws-ink,#1E293B)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="max-h-64 divide-y divide-[var(--ws-card-border,#CBD5E1)]/60 overflow-y-auto">
+                {membersList
+                  .filter((m) =>
+                    !mobileSearchQuery.trim()
+                      ? true
+                      : (m.nama_lengkap || '').toLowerCase().includes(mobileSearchQuery.trim().toLowerCase())
+                  )
+                  .slice(0, 10)
+                  .map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => handleSelectSearchMember(m)}
+                      className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs hover:bg-[var(--ws-surface-muted,#F1F5F9)]"
+                    >
+                      <span className="font-display font-semibold text-[var(--ws-ink,#1E293B)]">
+                        {m.nama_lengkap}
+                      </span>
+                      <span
+                        className={`font-display rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                          m.jenis_kelamin === 'L'
+                            ? 'border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]'
+                            : 'border-[#FDA4AF] bg-[#FFF1F2] text-[#BE123C]'
+                        }`}
+                      >
+                        {m.jenis_kelamin === 'L' ? 'L' : 'P'}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Detail Kartu Anggota: Profile Drawer / Sidebar */}
@@ -1252,6 +1622,10 @@ export default function App() {
         marriages={marriagesList}
         treeId={currentTree?.id}
         userRole={currentTree?.role}
+        highlightedMemberId={highlightedMemberId}
+        onToggleHighlight={(id) =>
+          setHighlightedMemberId((prev) => (prev === id ? null : id))
+        }
         onReorderChildren={() => currentTree && loadTreeData(currentTree.id)}
         onLinkSpouse={async (memberId, spouseId) => {
           if (!currentTree) return;
@@ -1284,16 +1658,7 @@ export default function App() {
           setAddModalMode('spouse');
           setIsAddModalOpen(true);
         }}
-        onAddChild={(m) => {
-          if (membersList.length >= (currentTree?.max_members || 30)) {
-            openLimitModal('NODE_LIMIT');
-            return;
-          }
-          const prefill = getSmartParentPrefill(m, membersList);
-          setAddModalPrefill(prefill);
-          setAddModalMode('child');
-          setIsAddModalOpen(true);
-        }}
+        onAddChild={(m) => openAddChildForParent(m, membersList)}
         onDeleteMember={handleDeleteMember}
         onSelectMember={(target) => {
           setActiveMemberProfile(target);
@@ -1353,6 +1718,7 @@ export default function App() {
         isOpen={isApprovalsOpen}
         onClose={() => setIsApprovalsOpen(false)}
         approvals={approvalsList}
+        members={membersList}
         userRole={currentTree?.role}
         onResolve={handleResolveApproval}
         onRefresh={() => currentTree && loadTreeData(currentTree.id)}
@@ -1398,6 +1764,7 @@ export default function App() {
         trees={trees}
         currentTree={currentTree}
         onSelectTree={(tree) => {
+          setHighlightedMemberId(null);
           setCurrentTree(tree);
           loadTreeData(tree.id);
         }}
@@ -1407,6 +1774,12 @@ export default function App() {
         }}
         onLogout={handleLogout}
         onOpenFeedback={() => setIsFeedbackOpen(true)}
+        onOpenUpgrade={() => {
+          setIsUserPanelOpen(false);
+          setIsUpgradeOpen(true);
+        }}
+        onTreesRefresh={() => loadTrees(currentTree?.id || null)}
+        showNotification={showNotification}
       />
 
       <ResetPasswordModal
@@ -1423,13 +1796,15 @@ export default function App() {
         }}
       />
 
-      {/* Pop-up Batasan Fitur Fase Awal (Under Development) */}
+      {/* Pop-up Batasan Kuota Paket & Peningkatan Kapasitas */}
       <FeatureLimitModal
         isOpen={limitModalConfig.isOpen}
         onClose={closeLimitModal}
         limitType={limitModalConfig.limitType}
         customMessage={limitModalConfig.customMessage}
+        currentTree={currentTree}
         onOpenUpgrade={() => setIsUpgradeOpen(true)}
+        onOpenCollaborators={() => setIsCollaboratorsOpen(true)}
       />
 
       {/* Modal Upgrade Kuota & Paket Silsilah (Duitku Pop Sandbox) */}

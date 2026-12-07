@@ -15,7 +15,8 @@ export function getChildOrder(treeId, parentId) {
   if (!treeId || !parentId) return [];
   try {
     const raw = localStorage.getItem(`${STORAGE_PREFIX}_${treeId}_${parentId}`);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
     console.error('Gagal membaca urutan anak dari localStorage:', err);
     return [];
@@ -45,7 +46,8 @@ export function saveChildOrder(treeId, parentId, orderedIds) {
  * @returns {Array} Daftar anak yang sudah tersortir
  */
 export function sortChildrenByOrder(children = [], treeId = null, parentId = null) {
-  if (!children || children.length <= 1) return children;
+  if (!Array.isArray(children)) return [];
+  if (children.length <= 1) return children;
 
   const savedOrder = treeId && parentId ? getChildOrder(treeId, parentId) : [];
 

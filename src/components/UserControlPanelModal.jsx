@@ -1,22 +1,59 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  X,
-  User,
-  Shield,
-  KeyRound,
-  Mail,
-  Users,
-  TreeDeciduous,
   CheckCircle2,
+  Crown,
+  CreditCard,
+  GitBranch,
+  KeyRound,
+  Loader2,
+  LogOut,
+  Mail,
+  MessageSquarePlus,
+  RefreshCw,
+  ShieldCheck,
+  User,
+  X,
   AlertCircle,
-  Copy,
-  Check,
-  Send,
   ExternalLink,
-  Clock,
-  Sparkles,
 } from 'lucide-react';
 import { api, setToken } from '../services/api';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+
+function formatDateId(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatRupiah(amount) {
+  return `Rp ${Number(amount || 0).toLocaleString('id-ID')}`;
+}
+
+function getPlanLabel(tree) {
+  if (!tree) return 'Dasar Gratis';
+  if (tree.plan_name) return tree.plan_name;
+  if (tree.membership_plan === 'DINASTI') return 'Paket Dinasti';
+  if (tree.membership_plan === 'KELUARGA_BESAR') return 'Paket Keluarga Besar';
+  return 'Dasar Gratis';
+}
+
+function getRoleLabel(role) {
+  if (role === 'ADMIN_UTAMA') return 'Admin Utama';
+  if (role === 'KONTRIBUTOR') return 'Kontributor';
+  return 'Pembaca';
+}
+
+function formatChannelLabel(method) {
+  if (method === 'VA') return 'Virtual Account';
+  if (method === 'SP') return 'QRIS / E-Wallet';
+  if (method === 'DUITKU_POP') return 'QRIS / E-Wallet / VA';
+  return method || '-';
+}
 
 export default function UserControlPanelModal({
   isOpen,
@@ -28,692 +65,766 @@ export default function UserControlPanelModal({
   onUserUpdated,
   onLogout,
   onOpenFeedback,
+  onOpenUpgrade,
+  onTreesRefresh,
+  showNotification,
 }) {
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile', 'security', 'invitations', 'trees'
+  useBodyScrollLock(isOpen);
 
-  // Tab 1: Profile State
+  const [activeTab, setActiveTab] = useState('profile');
   const [namaLengkap, setNamaLengkap] = useState('');
   const [email, setEmail] = useState('');
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileMsg, setProfileMsg] = useState({ type: '', text: '' });
+  const [savingProfile, setSavingProfile] = useState(false);
 
-  // Tab 2: Security State
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [securityLoading, setSecurityLoading] = useState(false);
-  const [securityMsg, setSecurityMsg] = useState({ type: '', text: '' });
+  const [savingPassword, setSavingPassword] = useState(false);
 
-  // Tab 3: Invitations State
+  const [transactions, setTransactions] = useState([]);
+  const [loadingTransactions, setLoadingTransactions] = useState(false);
+  const [checkingOrderId, setCheckingOrderId] = useState(null);
+
   const [invitations, setInvitations] = useState([]);
-  const [invitationsLoading, setInvitationsLoading] = useState(false);
-  const [invitationFilter, setInvitationFilter] = useState('ALL'); // 'ALL', 'KONTRIBUTOR', 'VIEWER', 'PENDING', 'ACCEPTED'
-  const [copiedId, setCopiedId] = useState(null);
-  const [resendingId, setResendingId] = useState(null);
-  const [inviteActionMsg, setInviteActionMsg] = useState({ type: '', text: '' });
+  const [loadingInvitations, setLoadingInvitations] = useState(false);
+
+  const [feedbackBanner, setFeedbackBanner] = useState(null);
 
   useEffect(() => {
-    if (isOpen && user) {
-      setNamaLengkap(user.nama_lengkap || '');
-      setEmail(user.email || '');
-      setProfileMsg({ type: '', text: '' });
-      setSecurityMsg({ type: '', text: '' });
-      setOldPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      loadInvitations();
-    }
-  }, [isOpen, user]);
+    if (!isOpen) return;
+    setNamaLengkap(user?.nama_lengkap || '');
+    setEmail(user?.email || '');
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setFeedbackBanner(null);
+  }, [isOpen, user?.nama_lengkap, user?.email]);
 
-  const loadInvitations = async () => {
-    setInvitationsLoading(true);
+  const loadTransactions = useCallback(async () => {
+    setLoadingTransactions(true);
     try {
-      const res = await api.auth.getMyInvitations();
-      if (res.success && res.data) {
-        setInvitations(res.data);
+      const res = await api.payments.getMyTransactions();
+      if (res.success && Array.isArray(res.data)) {
+        setTransactions(res.data);
       }
     } catch (err) {
-      console.error('Gagal memuat riwayat undangan:', err);
+      setFeedbackBanner({
+        type: 'error',
+        text: err.message || 'Gagal memuat riwayat transaksi.',
+      });
     } finally {
-      setInvitationsLoading(false);
+      setLoadingTransactions(false);
     }
-  };
+  }, []);
+
+  const loadInvitations = useCallback(async () => {
+    setLoadingInvitations(true);
+    try {
+      const res = await api.auth.getMyInvitations();
+      if (res.success && Array.isArray(res.data)) {
+        setInvitations(res.data);
+      }
+    } catch {
+      setInvitations([]);
+    } finally {
+      setLoadingInvitations(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (activeTab === 'billing') {
+      loadTransactions();
+    } else if (activeTab === 'invitations') {
+      loadInvitations();
+    }
+  }, [isOpen, activeTab, loadTransactions, loadInvitations]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !user) return null;
 
-  // Handle Edit Profil
-  const handleUpdateProfile = async (e) => {
+  const isGoogleAccount = user.auth_provider === 'GOOGLE';
+
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (!namaLengkap.trim()) {
-      setProfileMsg({ type: 'error', text: 'Nama lengkap wajib diisi.' });
-      return;
-    }
-    if (!email.trim()) {
-      setProfileMsg({ type: 'error', text: 'Alamat email wajib diisi.' });
-      return;
-    }
-
-    setProfileLoading(true);
-    setProfileMsg({ type: '', text: '' });
-
+    if (!namaLengkap.trim() || !email.trim()) return;
+    setSavingProfile(true);
+    setFeedbackBanner(null);
     try {
       const res = await api.auth.updateProfile({
         nama_lengkap: namaLengkap.trim(),
         email: email.trim(),
       });
-
       if (res.success && res.data) {
-        if (res.data.token) {
-          setToken(res.data.token);
-        }
-        if (onUserUpdated) {
-          onUserUpdated(res.data.user);
-        }
-        setProfileMsg({ type: 'success', text: 'Profil akun berhasil diperbarui!' });
+        if (res.data.token) setToken(res.data.token);
+        onUserUpdated?.(res.data.user);
+        setFeedbackBanner({ type: 'success', text: 'Profil akun berhasil disimpan.' });
       }
     } catch (err) {
-      setProfileMsg({ type: 'error', text: err.message || 'Gagal memperbarui profil akun.' });
+      setFeedbackBanner({ type: 'error', text: err.message || 'Gagal memperbarui profil.' });
     } finally {
-      setProfileLoading(false);
+      setSavingProfile(false);
     }
   };
 
-  // Handle Ganti Kata Sandi
   const handleChangePassword = async (e) => {
     e.preventDefault();
-    if (!oldPassword) {
-      setSecurityMsg({ type: 'error', text: 'Kata sandi saat ini wajib diisi.' });
-      return;
-    }
-    if (!newPassword || newPassword.length < 6) {
-      setSecurityMsg({ type: 'error', text: 'Kata sandi baru minimal harus 6 karakter.' });
-      return;
-    }
     if (newPassword !== confirmPassword) {
-      setSecurityMsg({ type: 'error', text: 'Konfirmasi kata sandi baru tidak cocok.' });
+      setFeedbackBanner({ type: 'error', text: 'Konfirmasi kata sandi baru tidak cocok.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setFeedbackBanner({ type: 'error', text: 'Kata sandi baru minimal 6 karakter.' });
       return;
     }
 
-    setSecurityLoading(true);
-    setSecurityMsg({ type: '', text: '' });
-
+    setSavingPassword(true);
+    setFeedbackBanner(null);
     try {
       const res = await api.auth.changePassword({
         oldPassword,
         newPassword,
       });
       if (res.success) {
-        setSecurityMsg({ type: 'success', text: 'Kata sandi berhasil diperbarui dengan aman!' });
         setOldPassword('');
         setNewPassword('');
         setConfirmPassword('');
+        setFeedbackBanner({ type: 'success', text: res.message || 'Kata sandi berhasil diperbarui.' });
       }
     } catch (err) {
-      setSecurityMsg({ type: 'error', text: err.message || 'Gagal memperbarui kata sandi.' });
+      setFeedbackBanner({ type: 'error', text: err.message || 'Gagal memperbarui kata sandi.' });
     } finally {
-      setSecurityLoading(false);
+      setSavingPassword(false);
     }
   };
 
-  // Salin Tautan Undangan
-  const handleCopyInviteLink = (invite) => {
-    const origin = window.location.origin;
-    const inviteUrl = `${origin}?invite=${invite.token}&email=${encodeURIComponent(invite.email)}`;
-    navigator.clipboard.writeText(inviteUrl);
-    setCopiedId(invite.id);
-    setTimeout(() => setCopiedId(null), 2500);
-  };
-
-  // Kirim Ulang Email Undangan
-  const handleResendInviteEmail = async (invite) => {
-    setResendingId(invite.id);
-    setInviteActionMsg({ type: '', text: '' });
+  const handleCheckTransaction = async (merchantOrderId) => {
+    setCheckingOrderId(merchantOrderId);
+    setFeedbackBanner(null);
     try {
-      const res = await api.trees.resendInvitation(invite.tree_id, invite.id);
-      if (res.success) {
-        setInviteActionMsg({
+      const res = await api.payments.getTransactionStatus(merchantOrderId);
+      await loadTransactions();
+      if (res.success && res.data?.status === 'SUCCESS') {
+        await onTreesRefresh?.();
+        showNotification?.('Pembayaran terkonfirmasi! Kuota pohon telah diperbarui.');
+        setFeedbackBanner({
           type: 'success',
-          text: `Email undangan berhasil dikirimkan ulang ke "${invite.email}"!`,
+          text: `Transaksi ${merchantOrderId} telah terkonfirmasi lunas.`,
         });
-        setTimeout(() => setInviteActionMsg({ type: '', text: '' }), 4000);
+      } else if (res.data?.status === 'FAILED') {
+        setFeedbackBanner({
+          type: 'error',
+          text: `Transaksi ${merchantOrderId} berstatus gagal atau kedaluwarsa.`,
+        });
+      } else {
+        setFeedbackBanner({
+          type: 'info',
+          text: `Transaksi ${merchantOrderId} masih menunggu penyelesaian pembayaran.`,
+        });
       }
     } catch (err) {
-      setInviteActionMsg({
-        type: 'error',
-        text: err.message || 'Gagal mengirim ulang email undangan.',
-      });
+      setFeedbackBanner({ type: 'error', text: err.message || 'Gagal memeriksa transaksi.' });
     } finally {
-      setResendingId(null);
+      setCheckingOrderId(null);
     }
   };
 
-  // Filter Invitations
-  const filteredInvitations = invitations.filter((inv) => {
-    if (invitationFilter === 'KONTRIBUTOR') return inv.role === 'KONTRIBUTOR';
-    if (invitationFilter === 'VIEWER') return inv.role === 'VIEWER';
-    if (invitationFilter === 'PENDING') return inv.status === 'PENDING';
-    if (invitationFilter === 'ACCEPTED') return inv.status === 'ACCEPTED';
-    return true;
-  });
+  const tabs = [
+    { id: 'profile', label: 'Profil & Keamanan', icon: User },
+    { id: 'billing', label: 'Paket & Tagihan', icon: CreditCard },
+    { id: 'trees', label: `Daftar Pohon (${trees.length})`, icon: GitBranch },
+    { id: 'invitations', label: 'Undangan Terkirim', icon: Mail },
+  ];
 
   return (
     <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#171D22]/60 p-3 sm:p-4 overflow-y-auto"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200 select-none cursor-pointer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pengaturan Akun dan Paket"
     >
       <div
+        className="w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden rounded-[6px] border-[1.5px] border-[#171D22] bg-[#FCFBF7] shadow-[0_24px_48px_-16px_rgba(23,29,34,0.3)] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-zinc-200 cursor-default"
       >
-        {/* Header Modal */}
-        <div className="flex items-center justify-between p-4 sm:p-5 bg-zinc-50 border-b border-zinc-200">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-zinc-900 text-[#f7e043] flex items-center justify-center font-mono font-black text-lg shadow-xs">
-              {user.nama_lengkap?.[0]?.toUpperCase() || 'U'}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-black text-zinc-900 tracking-tight uppercase">
-                  Pusat Kontrol Pengguna
+        {/* Modal Header */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b-[1.25px] border-[#171D22] bg-[#F5F2EB] px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#171D22] bg-[#171D22] text-sm font-bold text-[#FCFBF7]">
+              {(user.nama_lengkap || user.email || 'U').charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display truncate text-base font-bold text-[#171D22]">
+                  {user.nama_lengkap || 'Pengguna Silsilah'}
                 </h2>
                 {user.system_role === 'SUPER_ADMIN' && (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-zinc-900 text-yellow-400">
-                    SUPER ADMIN
+                  <span className="font-display inline-flex items-center gap-1 rounded-[4px] bg-[#B95629] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#FCFBF7]">
+                    <ShieldCheck className="h-3 w-3" />
+                    <span>Super Admin</span>
                   </span>
                 )}
               </div>
-              <p className="text-[11px] font-mono text-zinc-500">
-                {user.email} • Bergabung sejak {new Date(user.created_at || Date.now()).toLocaleDateString('id-ID')}
-              </p>
+              <p className="font-body truncate text-xs text-[#4A5259]">{user.email}</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-200/70 transition-colors"
-            title="Tutup"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border border-[#171D22]/20 bg-[#FCFBF7] text-[#171D22] transition hover:bg-[#EDE8DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] cursor-pointer"
+            aria-label="Tutup pengaturan akun"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex items-center border-b border-zinc-200 bg-zinc-100/70 px-4 gap-1 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab('profile')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-mono font-bold uppercase transition-colors border-b-2 whitespace-nowrap ${
-              activeTab === 'profile'
-                ? 'border-zinc-900 text-zinc-900 bg-white'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Profil Akun</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('security')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-mono font-bold uppercase transition-colors border-b-2 whitespace-nowrap ${
-              activeTab === 'security'
-                ? 'border-zinc-900 text-zinc-900 bg-white'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>Keamanan & Sandi</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('invitations')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-mono font-bold uppercase transition-colors border-b-2 whitespace-nowrap ${
-              activeTab === 'invitations'
-                ? 'border-zinc-900 text-zinc-900 bg-white'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
-          >
-            <Mail className="w-3.5 h-3.5" />
-            <span>Riwayat Undangan</span>
-            {invitations.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-zinc-200 text-zinc-700">
-                {invitations.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('trees')}
-            className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-mono font-bold uppercase transition-colors border-b-2 whitespace-nowrap ${
-              activeTab === 'trees'
-                ? 'border-zinc-900 text-zinc-900 bg-white'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
-          >
-            <TreeDeciduous className="w-3.5 h-3.5" />
-            <span>Semesta Pohon</span>
-            {trees.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-zinc-200 text-zinc-700">
-                {trees.length}
-              </span>
-            )}
-          </button>
+        {/* Tab Strip: 2-col compact wrap on narrow mobile, horizontal tab row on sm:+ */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap shrink-0 gap-1 border-b border-[#171D22]/15 bg-[#FCFBF7] px-3 sm:px-5 pt-2">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setFeedbackBanner(null);
+                }}
+                className={`font-display inline-flex items-center justify-center sm:justify-start gap-1.5 border-b-2 px-2.5 sm:px-3 py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C85A2E] cursor-pointer ${
+                  active
+                    ? 'border-[#B95629] text-[#B95629]'
+                    : 'border-transparent text-[#4A5259] hover:text-[#171D22]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Tab Contents */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
-          {/* ───────────────────────────────────────────────────────────── */}
-          {/* TAB 1: PROFIL AKUN */}
-          {/* ───────────────────────────────────────────────────────────── */}
-          {activeTab === 'profile' && (
-            <div className="space-y-4 max-w-lg mx-auto py-2">
-              {profileMsg.text && (
-                <div
-                  className={`p-3 rounded text-xs flex items-start gap-2 border ${
-                    profileMsg.type === 'success'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
-                  }`}
-                >
-                  {profileMsg.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                  )}
-                  <span className="font-medium">{profileMsg.text}</span>
-                </div>
+        {/* Scrollable Tab Body */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {feedbackBanner && (
+            <div
+              className={`flex items-start gap-2.5 rounded-[5px] border p-3 text-xs ${
+                feedbackBanner.type === 'error'
+                  ? 'border-[#BE123C]/40 bg-[#FFF1F2] text-[#9F1239]'
+                  : feedbackBanner.type === 'info'
+                  ? 'border-[#D97706]/40 bg-[#FEF7EC] text-[#92400E]'
+                  : 'border-[#047857]/35 bg-[#ECFDF5] text-[#065F46]'
+              }`}
+            >
+              {feedbackBanner.type === 'error' ? (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C]" />
+              ) : (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
               )}
+              <p className="font-body m-0">{feedbackBanner.text}</p>
+            </div>
+          )}
 
-              <div className="p-4 bg-zinc-50 rounded-lg border border-zinc-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded bg-zinc-900 text-[#f7e043] flex items-center justify-center font-mono font-black text-xl">
-                    {user.nama_lengkap?.[0]?.toUpperCase() || 'U'}
+          {/* TAB 1: PROFIL & KEAMANAN */}
+          {activeTab === 'profile' && (
+            <div className="space-y-6">
+              <form onSubmit={handleSaveProfile} className="space-y-4">
+                <h3 className="font-display text-xs font-bold uppercase tracking-[0.05em] text-[#4A5259]">
+                  Informasi Identitas Akun
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="font-display mb-1.5 block text-xs font-bold text-[#171D22]">
+                      Nama Lengkap
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={namaLengkap}
+                      onChange={(e) => setNamaLengkap(e.target.value)}
+                      className="font-body w-full rounded-[5px] border border-[#171D22]/25 bg-[#FFFFFF] px-3 py-2 text-xs text-[#171D22] caret-[#B95629] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
+                    />
                   </div>
                   <div>
-                    <div className="text-sm font-black text-zinc-900">{user.nama_lengkap}</div>
-                    <div className="text-xs text-zinc-500 font-mono">{user.email}</div>
+                    <label className="font-display mb-1.5 block text-xs font-bold text-[#171D22]">
+                      Alamat Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      disabled={isGoogleAccount}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="font-body w-full rounded-[5px] border border-[#171D22]/25 bg-[#FFFFFF] px-3 py-2 text-xs text-[#171D22] caret-[#B95629] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E] disabled:bg-[#EDE8DC] disabled:text-[#4A5259]"
+                    />
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="inline-block px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded bg-zinc-200 text-zinc-800">
-                    {user.auth_provider === 'GOOGLE' ? 'Google OAuth' : 'Email & Sandi'}
-                  </span>
-                </div>
-              </div>
-
-              <form onSubmit={handleUpdateProfile} className="space-y-3.5 pt-2">
-                <div>
-                  <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-700 mb-1">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={namaLengkap}
-                    onChange={(e) => setNamaLengkap(e.target.value)}
-                    placeholder="Nama Lengkap Anda"
-                    maxLength={100}
-                    autoComplete="name"
-                    className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-700 mb-1">
-                    Alamat Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@email.com"
-                    maxLength={254}
-                    autoComplete="email"
-                    className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
-                  />
-                  <p className="text-[10px] font-mono text-zinc-400 mt-1">
-                    Email ini digunakan untuk login dan menerima notifikasi usulan silsilah.
-                  </p>
-                </div>
-
-                <div className="pt-2">
+                <div className="flex justify-end">
                   <button
                     type="submit"
-                    disabled={profileLoading}
-                    className="w-full py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-zinc-900 hover:bg-black disabled:bg-zinc-400 text-white rounded transition-colors shadow-xs"
+                    disabled={savingProfile}
+                    className="font-display inline-flex items-center gap-1.5 rounded-[5px] bg-[#171D22] px-4 py-2 text-xs font-bold text-[#FCFBF7] transition hover:bg-[#2C353D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] disabled:opacity-50 cursor-pointer"
                   >
-                    {profileLoading ? 'MENYIMPAN PERUBAHAN...' : 'SIMPAN PERUBAHAN PROFIL'}
+                    {savingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>Simpan Perubahan Profil</span>
                   </button>
                 </div>
               </form>
-            </div>
-          )}
 
-          {/* ───────────────────────────────────────────────────────────── */}
-          {/* TAB 2: KEAMANAN & KATA SANDI */}
-          {/* ───────────────────────────────────────────────────────────── */}
-          {activeTab === 'security' && (
-            <div className="space-y-4 max-w-lg mx-auto py-2">
-              {user.auth_provider === 'GOOGLE' ? (
-                <div className="p-5 bg-zinc-50 border border-zinc-200 rounded-lg text-center space-y-3">
-                  <Shield className="w-10 h-10 text-zinc-700 mx-auto" />
-                  <h3 className="font-bold text-sm text-zinc-900">Masuk Terhubung dengan Google</h3>
-                  <p className="text-xs text-zinc-600 leading-relaxed max-w-sm mx-auto">
-                    Akun Anda dibuat menggunakan Google Sign-In. Pengaturan keamanan, otentikasi dua faktor, dan kata sandi Anda dilindungi secara langsung oleh Google.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {securityMsg.text && (
-                    <div
-                      className={`p-3 rounded text-xs flex items-start gap-2 border ${
-                        securityMsg.type === 'success'
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                          : 'bg-rose-50 border-rose-200 text-rose-800'
-                      }`}
-                    >
-                      {securityMsg.type === 'success' ? (
-                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-                      ) : (
-                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                      )}
-                      <span className="font-medium">{securityMsg.text}</span>
-                    </div>
-                  )}
+              <div className="border-t border-[#171D22]/15 pt-5">
+                <h3 className="font-display mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.05em] text-[#4A5259]">
+                  <KeyRound className="h-3.5 w-3.5 text-[#B95629]" />
+                  <span>Keamanan Kata Sandi</span>
+                </h3>
 
+                {isGoogleAccount ? (
+                  <div className="rounded-[5px] border border-[#171D22]/20 bg-[#F5F2EB] p-3.5 text-xs text-[#4A5259]">
+                    <p className="font-body m-0">
+                      Akun Anda terhubung melalui Google Sign-In. Pengelolaan kata sandi mengikuti pengaturan keamanan akun Google Anda.
+                    </p>
+                  </div>
+                ) : (
                   <form onSubmit={handleChangePassword} className="space-y-3.5">
-                    <div>
-                      <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-700 mb-1">
-                        Kata Sandi Saat Ini
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={oldPassword}
-                        onChange={(e) => setOldPassword(e.target.value)}
-                        placeholder="Masukkan kata sandi lama"
-                        maxLength={128}
-                        autoComplete="current-password"
-                        className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="font-display mb-1.5 block text-xs font-bold text-[#171D22]">
+                          Kata Sandi Saat Ini
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          value={oldPassword}
+                          onChange={(e) => setOldPassword(e.target.value)}
+                          className="font-body w-full rounded-[5px] border border-[#171D22]/25 bg-[#FFFFFF] px-3 py-2 text-xs text-[#171D22] caret-[#B95629] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-display mb-1.5 block text-xs font-bold text-[#171D22]">
+                          Kata Sandi Baru
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className="font-body w-full rounded-[5px] border border-[#171D22]/25 bg-[#FFFFFF] px-3 py-2 text-xs text-[#171D22] caret-[#B95629] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-display mb-1.5 block text-xs font-bold text-[#171D22]">
+                          Ulangi Sandi Baru
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          className="font-body w-full rounded-[5px] border border-[#171D22]/25 bg-[#FFFFFF] px-3 py-2 text-xs text-[#171D22] caret-[#B95629] focus:border-[#171D22] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E]"
+                        />
+                      </div>
                     </div>
-
-                    <div>
-                      <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-700 mb-1">
-                        Kata Sandi Baru
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Minimal 6 karakter"
-                        maxLength={128}
-                        autoComplete="new-password"
-                        className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-700 mb-1">
-                        Konfirmasi Kata Sandi Baru
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Ulangi kata sandi baru"
-                        maxLength={128}
-                        autoComplete="new-password"
-                        className="w-full text-xs sm:text-sm border border-zinc-300 rounded px-3 py-2 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 transition-colors"
-                      />
-                    </div>
-
-                    <div className="pt-2">
+                    <div className="flex justify-end">
                       <button
                         type="submit"
-                        disabled={securityLoading}
-                        className="w-full py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-zinc-900 hover:bg-black disabled:bg-zinc-400 text-white rounded transition-colors shadow-xs"
+                        disabled={savingPassword}
+                        className="font-display inline-flex items-center gap-1.5 rounded-[5px] border border-[#171D22]/30 bg-[#F5F2EB] px-4 py-2 text-xs font-bold text-[#171D22] transition hover:bg-[#EDE8DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] disabled:opacity-50 cursor-pointer"
                       >
-                        {securityLoading ? 'MEMPERBARUI KATA SANDI...' : 'PERBARUI KATA SANDI'}
+                        {savingPassword && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        <span>Perbarui Kata Sandi</span>
                       </button>
                     </div>
                   </form>
-                </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: PAKET & TAGIHAN */}
+          {activeTab === 'billing' && (
+            <div className="space-y-6">
+              <div>
+                <div className="mb-2.5 flex items-center justify-between">
+                  <h3 className="font-display text-xs font-bold uppercase tracking-[0.05em] text-[#4A5259]">
+                    Status Paket &amp; Kuota Pohon Anda
+                  </h3>
+                </div>
+
+                {trees.length === 0 ? (
+                  <p className="font-body rounded-[5px] border border-[#171D22]/15 bg-[#F5F2EB] p-4 text-xs text-[#4A5259]">
+                    Anda belum memiliki pohon keluarga.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#171D22]/15 overflow-hidden rounded-[6px] border border-[#171D22]/25 bg-[#FCFBF7]">
+                    {trees.map((t) => {
+                      const isExpiredTree = Boolean(t.is_expired) || t.membership_status === 'EXPIRED';
+                      const isPaid = t.membership_plan && t.membership_plan !== 'FREE';
+                      const expiryDisplay = !isPaid
+                        ? 'Gratis Selamanya'
+                        : t.membership_status === 'LIFETIME'
+                        ? 'Aktif Selamanya'
+                        : t.membership_expires_at
+                        ? `${isExpiredTree ? 'Habis' : 's.d.'} ${formatDateId(t.membership_expires_at)}`
+                        : 'Aktif';
+
+                      return (
+                        <div
+                          key={t.id}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-display truncate text-xs font-bold text-[#171D22]">
+                                {t.nama_silsilah}
+                              </span>
+                              <span
+                                className={`font-display rounded-[4px] px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  isExpiredTree
+                                    ? 'bg-[#D97706] text-[#FCFBF7]'
+                                    : t.membership_plan === 'DINASTI'
+                                    ? 'bg-[#B95629] text-[#FCFBF7]'
+                                    : t.membership_plan === 'KELUARGA_BESAR'
+                                    ? 'bg-[#171D22] text-[#FCFBF7]'
+                                    : 'bg-[#EDE8DC] text-[#171D22]'
+                                }`}
+                              >
+                                {isExpiredTree ? `${getPlanLabel(t)} · Kedaluwarsa` : getPlanLabel(t)}
+                              </span>
+                              <span className="font-body text-[11px] text-[#4A5259]">
+                                · {getRoleLabel(t.role)}
+                              </span>
+                            </div>
+                            <p className="font-body tabular-nums text-[11px] text-[#4A5259]">
+                              Anggota: <strong className="text-[#171D22]">{t.total_members ?? '-'} / {t.max_members || 30}</strong> ·
+                              Kolaborator: <strong className="text-[#171D22]">{t.collaborator_count ?? 0} / {t.max_collaborators || 1}</strong> ·
+                              Batas Pohon: <strong className="text-[#171D22]">{t.max_trees || 1}</strong> ·
+                              Masa aktif: <strong className={isExpiredTree ? 'text-[#B45309]' : 'text-[#171D22]'}>{expiryDisplay}</strong>
+                            </p>
+                          </div>
+
+                          {t.role === 'ADMIN_UTAMA' && onOpenUpgrade && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (currentTree?.id !== t.id) onSelectTree?.(t);
+                                onOpenUpgrade();
+                              }}
+                              className="font-display shrink-0 inline-flex items-center gap-1.5 rounded-[5px] bg-[#B95629] px-3 py-1.5 text-[11px] font-bold text-[#FCFBF7] transition hover:bg-[#9E4720] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] cursor-pointer"
+                            >
+                              <Crown className="h-3 w-3" />
+                              <span>{isPaid ? 'Perpanjang / Upgrade' : 'Upgrade Paket'}</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* User Transaction History */}
+              <div>
+                <div className="mb-2.5 flex items-center justify-between">
+                  <h3 className="font-display text-xs font-bold uppercase tracking-[0.05em] text-[#4A5259]">
+                    Riwayat Transaksi Pembayaran
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={loadTransactions}
+                    disabled={loadingTransactions}
+                    className="font-display inline-flex items-center gap-1 text-[11px] font-bold text-[#B95629] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${loadingTransactions ? 'animate-spin' : ''}`} />
+                    <span>Muat Ulang</span>
+                  </button>
+                </div>
+
+                {loadingTransactions && transactions.length === 0 ? (
+                  <div className="flex items-center justify-center gap-2 rounded-[5px] border border-[#171D22]/15 bg-[#F5F2EB] p-6 text-xs text-[#4A5259]">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#B95629]" />
+                    <span className="font-body">Memuat riwayat transaksi...</span>
+                  </div>
+                ) : transactions.length === 0 ? (
+                  <div className="rounded-[5px] border border-[#171D22]/15 bg-[#F5F2EB] p-5 text-center text-xs text-[#4A5259]">
+                    <p className="font-body m-0">Belum ada riwayat transaksi pembayaran pada akun ini.</p>
+                  </div>
+                ) : (
+                  <div className="rounded-[6px] border border-[#171D22]/25 bg-[#FCFBF7]">
+                    {/* Mobile Compact Stacked Ledger */}
+                    <div className="divide-y divide-[#171D22]/15 sm:hidden">
+                      {transactions.map((tx) => {
+                        const isPending = tx.status === 'PENDING';
+                        const isSuccess = tx.status === 'SUCCESS';
+                        const methodLabel = formatChannelLabel(tx.payment_method);
+                        return (
+                          <div key={tx.id} className="space-y-1.5 p-3.5 text-xs">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-display font-bold text-[#171D22]">
+                                  {tx.nama_paket || tx.kode_paket || 'Paket Silsilah'}
+                                </p>
+                                <p className="font-body truncate text-[11px] text-[#4A5259]">
+                                  {tx.nama_silsilah || '-'}
+                                </p>
+                              </div>
+                              <span
+                                className={`font-display shrink-0 rounded-[4px] px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  isSuccess
+                                    ? 'bg-[#ECFDF5] text-[#047857]'
+                                    : isPending
+                                    ? 'bg-[#FEF7EC] text-[#B45309]'
+                                    : 'bg-[#FFF1F2] text-[#BE123C]'
+                                }`}
+                              >
+                                {isSuccess ? 'Lunas' : isPending ? 'Menunggu' : 'Gagal'}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <span className="font-mono text-[10px] text-[#4A5259] truncate">
+                                {tx.merchant_order_id}
+                              </span>
+                              <span className="font-display tabular-nums font-bold text-[#171D22] shrink-0">
+                                {formatRupiah(tx.amount)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-[#4A5259]">
+                              <span>
+                                {methodLabel} · {formatDateId(tx.paid_at || tx.created_at)}
+                              </span>
+                              {isPending && (
+                                <button
+                                  type="button"
+                                  disabled={checkingOrderId === tx.merchant_order_id}
+                                  onClick={() => handleCheckTransaction(tx.merchant_order_id)}
+                                  className="font-display inline-flex items-center gap-1 rounded-[4px] border border-[#171D22]/25 bg-[#F5F2EB] px-2 py-0.5 text-[10px] font-bold text-[#171D22] hover:bg-[#EDE8DC] cursor-pointer"
+                                >
+                                  <RefreshCw
+                                    className={`h-2.5 w-2.5 ${
+                                      checkingOrderId === tx.merchant_order_id ? 'animate-spin' : ''
+                                    }`}
+                                  />
+                                  <span>Cek Status</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden sm:block overflow-x-auto">
+                      <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-[#171D22]/15 bg-[#F5F2EB] font-display text-[10px] uppercase tracking-[0.05em] text-[#4A5259]">
+                            <th className="px-3.5 py-2.5">Nomor Pesanan</th>
+                            <th className="px-3.5 py-2.5">Pohon &amp; Paket</th>
+                            <th className="px-3.5 py-2.5">Kanal</th>
+                            <th className="px-3.5 py-2.5 text-right">Nominal</th>
+                            <th className="px-3.5 py-2.5">Status</th>
+                            <th className="px-3.5 py-2.5 text-right">Tanggal</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#171D22]/10 font-body">
+                          {transactions.map((tx) => {
+                            const isPending = tx.status === 'PENDING';
+                            const isSuccess = tx.status === 'SUCCESS';
+                            const methodLabel = formatChannelLabel(tx.payment_method);
+                            return (
+                              <tr key={tx.id} className="hover:bg-[#F5F2EB]/60">
+                                <td className="px-3.5 py-2.5 font-mono text-[11px] font-bold text-[#171D22]">
+                                  {tx.merchant_order_id}
+                                </td>
+                                <td className="px-3.5 py-2.5">
+                                  <p className="font-display font-semibold text-[#171D22]">
+                                    {tx.nama_paket || tx.kode_paket || 'Paket Silsilah'}
+                                  </p>
+                                  <p className="text-[11px] text-[#4A5259]">{tx.nama_silsilah || '-'}</p>
+                                </td>
+                                <td className="px-3.5 py-2.5 text-[#4A5259]">{methodLabel}</td>
+                                <td className="px-3.5 py-2.5 text-right font-display tabular-nums font-bold text-[#171D22]">
+                                  {formatRupiah(tx.amount)}
+                                </td>
+                                <td className="px-3.5 py-2.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span
+                                      className={`font-display inline-flex rounded-[4px] px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                        isSuccess
+                                          ? 'bg-[#ECFDF5] text-[#047857]'
+                                          : isPending
+                                          ? 'bg-[#FEF7EC] text-[#B45309]'
+                                          : 'bg-[#FFF1F2] text-[#BE123C]'
+                                      }`}
+                                    >
+                                      {isSuccess ? 'Lunas' : isPending ? 'Menunggu' : 'Gagal'}
+                                    </span>
+                                    {isPending && (
+                                      <button
+                                        type="button"
+                                        disabled={checkingOrderId === tx.merchant_order_id}
+                                        onClick={() => handleCheckTransaction(tx.merchant_order_id)}
+                                        className="font-display inline-flex items-center gap-1 rounded-[4px] border border-[#171D22]/25 bg-[#F5F2EB] px-1.5 py-0.5 text-[10px] font-bold text-[#171D22] hover:bg-[#EDE8DC] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C85A2E] cursor-pointer"
+                                      >
+                                        <RefreshCw
+                                          className={`h-2.5 w-2.5 ${
+                                            checkingOrderId === tx.merchant_order_id ? 'animate-spin' : ''
+                                          }`}
+                                        />
+                                        <span>Cek</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-3.5 py-2.5 text-right tabular-nums text-[11px] text-[#4A5259]">
+                                  {formatDateId(tx.paid_at || tx.created_at)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: DAFTAR POHON */}
+          {activeTab === 'trees' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xs font-bold uppercase tracking-[0.05em] text-[#4A5259]">
+                  Pohon Keluarga yang Anda Kelola atau Ikuti
+                </h3>
+              </div>
+
+              {trees.length === 0 ? (
+                <p className="font-body rounded-[5px] border border-[#171D22]/15 bg-[#F5F2EB] p-4 text-xs text-[#4A5259]">
+                  Belum ada pohon keluarga terdaftar.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#171D22]/15 overflow-hidden rounded-[6px] border border-[#171D22]/25 bg-[#FCFBF7]">
+                  {trees.map((t) => {
+                    const isCurrent = currentTree?.id === t.id;
+                    return (
+                      <div
+                        key={t.id}
+                        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 ${
+                          isCurrent ? 'bg-[#F5F2EB]' : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-display truncate text-xs font-bold text-[#171D22]">
+                              {t.nama_silsilah}
+                            </span>
+                            {isCurrent && (
+                              <span className="font-display rounded-[4px] bg-[#171D22] px-1.5 py-0.5 text-[10px] font-bold text-[#FCFBF7]">
+                                Aktif di Kanvas
+                              </span>
+                            )}
+                            <span className="font-display rounded-[4px] border border-[#171D22]/20 bg-[#FCFBF7] px-1.5 py-0.5 text-[10px] font-semibold text-[#4A5259]">
+                              {getRoleLabel(t.role)}
+                            </span>
+                          </div>
+                          <p className="font-body mt-1 tabular-nums text-[11px] text-[#4A5259]">
+                            {getPlanLabel(t)} · Anggota: {t.total_members ?? '-'} / {t.max_members || 30}
+                          </p>
+                        </div>
+
+                        {!isCurrent && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectTree?.(t);
+                              onClose();
+                            }}
+                            className="font-display inline-flex shrink-0 items-center gap-1.5 rounded-[5px] border border-[#171D22]/30 bg-[#FCFBF7] px-3 py-1.5 text-xs font-bold text-[#171D22] transition hover:bg-[#EDE8DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] cursor-pointer"
+                          >
+                            <span>Buka Kanvas</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
 
-          {/* ───────────────────────────────────────────────────────────── */}
-          {/* TAB 3: RIWAYAT UNDANGAN (KONTRIBUTOR & VIEWER) */}
-          {/* ───────────────────────────────────────────────────────────── */}
+          {/* TAB 4: UNDANGAN TERKIRIM */}
           {activeTab === 'invitations' && (
-            <div className="space-y-4 py-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
-                <div>
-                  <h3 className="text-xs font-black text-zinc-900 uppercase tracking-wider">
-                    Daftar Kerabat yang Pernah Anda Undang
-                  </h3>
-                  <p className="text-[11px] font-mono text-zinc-500">
-                    Pantau status kontributor dan pembaca (viewer) yang Anda ajak merawat silsilah keluarga.
-                  </p>
-                </div>
-
-                {/* Filter Pills */}
-                <div className="flex items-center gap-1 overflow-x-auto text-[10px] font-mono">
-                  {['ALL', 'KONTRIBUTOR', 'VIEWER', 'PENDING', 'ACCEPTED'].map((filter) => (
-                    <button
-                      key={filter}
-                      type="button"
-                      onClick={() => setInvitationFilter(filter)}
-                      className={`px-2 py-1 rounded transition-colors ${
-                        invitationFilter === filter
-                          ? 'bg-zinc-900 text-white font-bold'
-                          : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
-                      }`}
-                    >
-                      {filter}
-                    </button>
-                  ))}
-                </div>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xs font-bold uppercase tracking-[0.05em] text-[#4A5259]">
+                  Riwayat Undangan Kolaborator yang Anda Kirim
+                </h3>
               </div>
 
-              {inviteActionMsg.text && (
-                <div
-                  className={`p-3 rounded text-xs flex items-start gap-2 border ${
-                    inviteActionMsg.type === 'success'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
-                  }`}
-                >
-                  {inviteActionMsg.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                  )}
-                  <span className="font-medium">{inviteActionMsg.text}</span>
+              {loadingInvitations ? (
+                <div className="flex items-center justify-center gap-2 rounded-[5px] border border-[#171D22]/15 bg-[#F5F2EB] p-6 text-xs text-[#4A5259]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#B95629]" />
+                  <span className="font-body">Memuat daftar undangan...</span>
                 </div>
-              )}
-
-              {invitationsLoading ? (
-                <div className="py-12 text-center text-xs font-mono text-zinc-400 animate-pulse">
-                  Memuat riwayat undangan...
-                </div>
-              ) : filteredInvitations.length === 0 ? (
-                <div className="py-12 text-center bg-zinc-50 border border-dashed border-zinc-200 rounded-lg space-y-2">
-                  <Mail className="w-8 h-8 text-zinc-300 mx-auto" />
-                  <p className="text-xs font-bold text-zinc-700">Belum Ada Undangan</p>
-                  <p className="text-[11px] font-mono text-zinc-400 max-w-sm mx-auto">
-                    {invitationFilter === 'ALL'
-                      ? 'Anda belum pernah mengundang kerabat. Gunakan tombol "Kolaborator" di Navbar untuk mengajak keluarga bergabung.'
-                      : `Tidak ditemukan riwayat undangan dengan filter "${invitationFilter}".`}
-                  </p>
+              ) : invitations.length === 0 ? (
+                <div className="rounded-[5px] border border-[#171D22]/15 bg-[#F5F2EB] p-5 text-center text-xs text-[#4A5259]">
+                  <p className="font-body m-0">Anda belum pernah mengirimkan undangan kolaborator.</p>
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {filteredInvitations.map((inv) => (
-                    <div
-                      key={inv.id}
-                      className="p-3.5 bg-white border border-zinc-200 hover:border-zinc-300 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-2xs"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black text-zinc-900">
-                            {inv.recipient_name || inv.email.split('@')[0]}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${
-                              inv.role === 'KONTRIBUTOR'
-                                ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                                : 'bg-sky-100 text-sky-800 border border-sky-200'
-                            }`}
-                          >
-                            {inv.role}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${
-                              inv.status === 'ACCEPTED'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : inv.status === 'PENDING'
-                                ? 'bg-yellow-100 text-yellow-800 animate-pulse'
-                                : 'bg-zinc-100 text-zinc-500'
-                            }`}
-                          >
-                            {inv.status === 'ACCEPTED' ? '✓ TELAH BERGABUNG' : inv.status === 'PENDING' ? '⏳ MENUNGGU' : inv.status}
-                          </span>
+                <div className="divide-y divide-[#171D22]/15 overflow-hidden rounded-[6px] border border-[#171D22]/25 bg-[#FCFBF7]">
+                  {invitations.map((inv) => {
+                    const statusLabel =
+                      inv.status === 'ACCEPTED'
+                        ? 'Diterima'
+                        : inv.status === 'REVOKED'
+                        ? 'Dibatalkan'
+                        : 'Menunggu';
+                    return (
+                      <div key={inv.id} className="flex items-center justify-between gap-3 p-3.5 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-display truncate font-bold text-[#171D22]">
+                            {inv.invitee_email || inv.email_tujuan || inv.email}
+                          </p>
+                          <p className="font-body mt-0.5 text-[11px] text-[#4A5259]">
+                            {inv.nama_silsilah || 'Pohon Keluarga'} · Peran:{' '}
+                            <strong className="text-[#171D22]">{getRoleLabel(inv.role)}</strong>
+                          </p>
                         </div>
-
-                        <div className="text-[11px] font-mono text-zinc-500 flex flex-wrap items-center gap-2">
-                          <span>📧 {inv.email}</span>
-                          <span>•</span>
-                          <span>🌳 {inv.tree_name}</span>
-                          <span>•</span>
-                          <span className="text-zinc-400">
-                            {new Date(inv.created_at).toLocaleDateString('id-ID', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          </span>
-                        </div>
+                        <span
+                          className={`font-display shrink-0 rounded-[4px] px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            inv.status === 'ACCEPTED'
+                              ? 'bg-[#ECFDF5] text-[#047857]'
+                              : inv.status === 'REVOKED'
+                              ? 'bg-[#FFF1F2] text-[#BE123C]'
+                              : 'bg-[#FEF7EC] text-[#B45309]'
+                          }`}
+                        >
+                          {statusLabel}
+                        </span>
                       </div>
-
-                      {/* Action buttons for PENDING invites */}
-                      {inv.status === 'PENDING' && (
-                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyInviteLink(inv)}
-                            className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold bg-zinc-100 hover:bg-zinc-200 text-zinc-800 px-2.5 py-1.5 rounded transition-colors"
-                            title="Salin Tautan Undangan"
-                          >
-                            {copiedId === inv.id ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-600" />
-                                <span className="text-emerald-700">Tersalin!</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3 h-3" />
-                                <span>Salin Tautan</span>
-                              </>
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={resendingId === inv.id}
-                            onClick={() => handleResendInviteEmail(inv)}
-                            className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold bg-zinc-900 hover:bg-black text-white px-2.5 py-1.5 rounded transition-colors disabled:bg-zinc-400"
-                            title="Kirim Ulang Email Undangan"
-                          >
-                            <Send className="w-3 h-3" />
-                            <span>{resendingId === inv.id ? 'Mengirim...' : 'Kirim Ulang'}</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
-            </div>
-          )}
-
-          {/* ───────────────────────────────────────────────────────────── */}
-          {/* TAB 4: RINGKASAN SEMESTA POHON */}
-          {/* ───────────────────────────────────────────────────────────── */}
-          {activeTab === 'trees' && (
-            <div className="space-y-3 py-2">
-              <div className="pb-1">
-                <h3 className="text-xs font-black text-zinc-900 uppercase tracking-wider">
-                  Daftar Pohon Silsilah Anda
-                </h3>
-                <p className="text-[11px] font-mono text-zinc-500">
-                  Semesta keluarga yang Anda miliki atau di mana Anda berkontribusi.
-                </p>
-              </div>
-
-              <div className="space-y-2.5">
-                {trees.map((t) => {
-                  const isActive = currentTree?.id === t.id;
-                  return (
-                    <div
-                      key={t.id}
-                      className={`p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                        isActive
-                          ? 'border-zinc-900 bg-zinc-50 shadow-2xs'
-                          : 'border-zinc-200 bg-white hover:border-zinc-300'
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black text-zinc-900">
-                            🌳 {t.nama_silsilah}
-                          </span>
-                          {isActive && (
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-[#f7e043] text-black">
-                              AKTIF
-                            </span>
-                          )}
-                          <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-zinc-200 text-zinc-800">
-                            {t.role}
-                          </span>
-                        </div>
-                        <div className="text-[11px] font-mono text-zinc-500">
-                          Batas Kuota: {t.max_members || 30} Anggota • Dibuat pada{' '}
-                          {new Date(t.created_at).toLocaleDateString('id-ID')}
-                        </div>
-                      </div>
-
-                      {!isActive && onSelectTree && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectTree(t);
-                            onClose();
-                          }}
-                          className="inline-flex items-center gap-1.5 text-xs font-mono font-bold bg-zinc-900 hover:bg-black text-white px-3 py-1.5 rounded transition-colors self-end sm:self-center"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Buka Semesta Ini</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="p-3 sm:p-4 bg-zinc-50 border-t border-zinc-200 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        {/* Sticky Footer */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[1.25px] border-[#171D22] bg-[#F5F2EB] px-5 py-3.5">
+          <div className="flex flex-wrap items-center gap-2">
             {onOpenFeedback && (
               <button
                 type="button"
@@ -721,21 +832,31 @@ export default function UserControlPanelModal({
                   onClose();
                   onOpenFeedback();
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-zinc-700 hover:text-black hover:underline px-2 py-1 transition-colors cursor-pointer"
+                className="font-display inline-flex items-center gap-1.5 rounded-[5px] border border-[#171D22]/25 bg-[#FCFBF7] px-3 py-1.5 text-xs font-bold text-[#171D22] transition hover:bg-[#EDE8DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] cursor-pointer"
               >
-                <span>💬 Beri Masukan & Saran</span>
+                <MessageSquarePlus className="h-3.5 w-3.5 text-[#B95629]" />
+                <span>Kirim Masukan</span>
               </button>
             )}
-            <span className="text-[10px] font-mono text-zinc-400 hidden sm:inline">
-              • Silsilah Keluarga v2.0
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onLogout?.();
+              }}
+              className="font-display inline-flex items-center gap-1.5 rounded-[5px] border border-[#BE123C]/35 bg-[#FFF1F2] px-3 py-1.5 text-xs font-bold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Keluar Sesi</span>
+            </button>
           </div>
+
           <button
             type="button"
-            onClick={onLogout}
-            className="text-xs font-mono font-bold text-rose-600 hover:text-rose-800 hover:underline px-2 py-1 transition-colors cursor-pointer"
+            onClick={onClose}
+            className="font-display rounded-[5px] bg-[#171D22] px-4 py-1.5 text-xs font-bold text-[#FCFBF7] transition hover:bg-[#2C353D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C85A2E] cursor-pointer"
           >
-            Keluar dari Akun (Logout)
+            Tutup
           </button>
         </div>
       </div>

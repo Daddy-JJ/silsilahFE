@@ -1,6 +1,13 @@
 import { toPng, toJpeg } from 'html-to-image';
 
-export async function downloadImage(getNodesBounds, getViewportForBounds, nodes, format = 'png', title = 'Silsilah_Keluarga') {
+export async function downloadImage(
+  getNodesBounds,
+  getViewportForBounds,
+  nodes,
+  format = 'png',
+  title = 'Silsilah_Keluarga',
+  backgroundColor = '#F8FAFC'
+) {
   if (nodes.length === 0) return;
 
   // Temukan node viewport untuk merender
@@ -28,7 +35,7 @@ export async function downloadImage(getNodesBounds, getViewportForBounds, nodes,
   );
 
   const options = {
-    backgroundColor: '#f4f4f5',
+    backgroundColor,
     width: imageWidth,
     height: imageHeight,
     style: {

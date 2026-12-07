@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
-  Send,
   MessageSquarePlus,
-  Lightbulb,
+  Send,
+  AlertCircle,
   Bug,
+  Lightbulb,
   MessageCircle,
   Sparkles,
   CreditCard,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 const CATEGORIES = [
   {
@@ -17,55 +19,55 @@ const CATEGORIES = [
     label: 'Pertanyaan & Saran Umum',
     description: 'Pertanyaan umum, masukan pelayanan, atau aspirasi',
     icon: MessageCircle,
-    color: 'text-sky-500',
   },
   {
     id: 'BUG_REPORT',
     label: 'Laporan Kendala / Eror',
-    description: 'Gangguan teknis, eror sistem, atau masalah data',
+    description: 'Bagikan kendala teknis atau ketidaksesuaian sistem',
     icon: Bug,
-    color: 'text-rose-500',
   },
   {
     id: 'FEATURE_REQUEST',
     label: 'Usulan Fitur Baru',
-    description: 'Ide fitur atau penyempurnaan alur kerja silsilah',
+    description: 'Ide kemampuan baru untuk mempermudah keluarga besar',
     icon: Lightbulb,
-    color: 'text-amber-500',
   },
   {
     id: 'UI_UX_FEEDBACK',
     label: 'Tampilan & Antarmuka',
-    description: 'Kritik atau saran visual antarmuka & kenyamanan',
+    description: 'Masukan tata letak bagan atau kemudahan navigasi',
     icon: Sparkles,
-    color: 'text-purple-500',
   },
   {
     id: 'BILLING_ISSUE',
     label: 'Langganan & Pembayaran',
-    description: 'Kendala seputar paket, pembayaran, atau kuota',
+    description: 'Kendala aktivasi paket, pembayaran Duitku, atau kuota',
     icon: CreditCard,
-    color: 'text-emerald-500',
   },
 ];
 
-export default function FeedbackModal({
-  isOpen,
-  onClose,
-  user,
-  showNotification,
-}) {
+export default function FeedbackModal({ isOpen, onClose, user, showNotification }) {
   const [category, setCategory] = useState('GENERAL_INQUIRY');
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
+  useBodyScrollLock(isOpen);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!message.trim() || message.trim().length < 3) {
-      setErrorMessage('Mohon tuliskan pesan atau saran Anda minimal 3 karakter.');
+    if (!message.trim()) {
+      setErrorMessage('Tuliskan masukan atau laporan Anda terlebih dahulu.');
       return;
     }
 
@@ -73,28 +75,21 @@ export default function FeedbackModal({
     setErrorMessage('');
 
     try {
-      const payload = {
+      const res = await api.feedback.send({
         category,
         message: message.trim(),
-      };
-
-      const res = await api.feedback.send(payload);
+      });
       if (res && res.success === false) {
         throw new Error(res.message || 'Gagal mengirim masukan.');
       }
 
       if (showNotification) {
-        showNotification(
-          'Terima kasih! Masukan Anda telah berhasil dikirim ke tim pengembang.'
-        );
+        showNotification('Terima kasih! Masukan Anda telah diterima oleh tim pengembang.', 'success');
       }
-
       setMessage('');
-      setCategory('GENERAL_INQUIRY');
       onClose();
     } catch (err) {
-      console.error('[Feedback Submit Error]', err);
-      setErrorMessage(err.message || 'Gagal mengirim masukan. Silakan coba kembali.');
+      setErrorMessage(err.message || 'Terjadi kendala saat mengirim masukan.');
     } finally {
       setIsSubmitting(false);
     }
@@ -102,53 +97,53 @@ export default function FeedbackModal({
 
   return (
     <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4 backdrop-blur-[1px]"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 animate-in fade-in duration-200 select-none cursor-pointer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Kirim Masukan dan Laporan"
     >
       <div
+        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-[10px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] shadow-[0_24px_48px_-16px_rgba(15,23,42,0.22)] animate-modal-in"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-zinc-200 cursor-default flex flex-col"
       >
-        {/* Header Modal */}
-        <div className="flex items-center justify-between p-4 sm:p-5 bg-zinc-900 text-white border-b border-zinc-800 shrink-0">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-card-header,#F8FAFC)] px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-zinc-800 border border-zinc-700 text-[#f7e043] flex items-center justify-center shadow-xs">
-              <MessageSquarePlus className="w-5 h-5" />
-            </div>
+            <span className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-accent,#0369A1)]">
+              <MessageSquarePlus className="h-4 w-4" />
+            </span>
             <div>
-              <h2 className="text-sm sm:text-base font-black tracking-tight uppercase font-mono">
-                Beri Masukan & Saran
+              <h2 className="font-display text-sm font-bold text-[var(--ws-ink,#1E293B)]">
+                Beri Masukan &amp; Laporan
               </h2>
-              <p className="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
-                Suara Anda Sangat Berharga Bagi Pengembang
+              <p className="font-body text-[11px] text-[var(--ws-ink-muted,#64748B)]">
+                Dikirim dari akun {user?.email || 'terdaftar'}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
-            title="Tutup"
+            className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] text-[var(--ws-ink,#1E293B)] transition hover:bg-[var(--ws-surface-muted,#F1F5F9)] cursor-pointer"
+            aria-label="Tutup dialog"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
-          {/* Error Notice */}
+        <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto p-5">
           {errorMessage && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-mono">
-              {errorMessage}
+            <div className="flex items-start gap-2 rounded-[6px] border border-[#FDA4AF] bg-[#FFF1F2] p-3 text-xs text-[#9F1239]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C]" />
+              <span className="font-body">{errorMessage}</span>
             </div>
           )}
 
-          {/* Category Selector */}
           <div>
-            <label className="block text-xs font-mono font-bold uppercase text-zinc-700 mb-2">
-              Kategori Masukan:
+            <label className="font-display mb-2 block text-xs font-bold uppercase tracking-[0.04em] text-[var(--ws-ink-muted,#64748B)]">
+              Kategori Masukan
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {CATEGORIES.map((cat, idx) => {
                 const Icon = cat.icon;
                 const isSelected = category === cat.id;
@@ -158,30 +153,26 @@ export default function FeedbackModal({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategory(cat.id)}
-                    className={`flex items-start gap-2.5 p-2.5 sm:p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                    className={`flex items-start gap-2.5 rounded-[6px] border p-2.5 text-left transition cursor-pointer ${
                       isLast ? 'sm:col-span-2' : ''
                     } ${
                       isSelected
-                        ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs'
-                        : 'border-zinc-200 bg-zinc-50/70 hover:bg-zinc-100/70 text-zinc-700'
+                        ? 'border-[var(--ws-accent,#0369A1)] bg-[var(--ws-accent-soft,#E0F2FE)]/60 ring-1 ring-[var(--ws-accent,#0369A1)]'
+                        : 'border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface,#FFFFFF)] hover:bg-[var(--ws-surface-muted,#F1F5F9)]'
                     }`}
                   >
                     <Icon
-                      className={`w-4 h-4 shrink-0 mt-0.5 ${
-                        isSelected ? 'text-[#f7e043]' : cat.color
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        isSelected ? 'text-[var(--ws-accent,#0369A1)]' : 'text-[var(--ws-ink-muted,#64748B)]'
                       }`}
                     />
                     <div className="min-w-0">
-                      <div className="font-bold text-xs font-sans leading-tight">
+                      <p className="font-display text-xs font-bold text-[var(--ws-ink,#1E293B)]">
                         {cat.label}
-                      </div>
-                      <div
-                        className={`text-[10px] line-clamp-1 mt-0.5 ${
-                          isSelected ? 'text-zinc-300' : 'text-zinc-400'
-                        }`}
-                      >
+                      </p>
+                      <p className="font-body text-[10px] leading-snug text-[var(--ws-ink-muted,#64748B)]">
                         {cat.description}
-                      </div>
+                      </p>
                     </div>
                   </button>
                 );
@@ -189,50 +180,34 @@ export default function FeedbackModal({
             </div>
           </div>
 
-          {/* Description Textarea */}
           <div>
-            <label className="block text-xs font-mono font-bold uppercase text-zinc-700 mb-2">
-              Pesan / Penjelasan Detail:
+            <label className="font-display mb-1.5 block text-xs font-bold uppercase tracking-[0.04em] text-[var(--ws-ink-muted,#64748B)]">
+              Pesan Anda *
             </label>
             <textarea
+              required
               rows={4}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Ceritakan pertanyaan, kendala yang Anda alami, atau jelaskan ide fitur yang ingin Anda usulkan untuk aplikasi silsilah ini..."
-              maxLength={2000}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-zinc-300 focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 text-xs sm:text-sm text-zinc-800 placeholder:text-zinc-400 font-sans transition-all resize-none outline-none"
-              disabled={isSubmitting}
+              placeholder="Ceritakan detail saran, fitur yang Anda butuhkan, atau kendala yang dialami..."
+              className="font-body w-full rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[#FFFFFF] p-3 text-xs leading-relaxed text-[var(--ws-ink,#1E293B)] focus:border-[var(--ws-accent,#0369A1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ws-focus-ring,#0284C7)]"
             />
-            <div className="flex justify-between items-center text-[10px] font-mono text-zinc-400 mt-1">
-              <span>Minimal 3 karakter</span>
-              <span>{message.length}/2000 karakter</span>
-            </div>
           </div>
 
-          {/* User Contact Footnote */}
-          {user?.email && (
-            <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-lg flex items-center justify-between text-[11px] font-mono text-zinc-500">
-              <span>Pengirim: <strong>{user.email}</strong></span>
-              <span className="text-zinc-400 text-[10px]">Tanggapan via email</span>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-zinc-200">
+          <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-100 font-mono text-xs font-bold uppercase transition-colors cursor-pointer"
-              disabled={isSubmitting}
+              className="font-display rounded-[6px] border border-[var(--ws-card-border,#CBD5E1)] bg-[var(--ws-surface-muted,#F1F5F9)] px-4 py-2.5 text-xs font-bold text-[var(--ws-ink,#1E293B)] hover:bg-[var(--ws-surface-hover,#F8FAFC)] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-5 py-2 rounded-lg bg-zinc-900 hover:bg-black disabled:bg-zinc-400 text-white font-mono text-xs font-bold uppercase tracking-wider transition-all shadow-xs active:scale-98 cursor-pointer"
+              className="font-display inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--ws-accent,#0369A1)] px-5 py-2.5 text-xs font-bold text-[#FFFFFF] transition hover:bg-[var(--ws-accent-hover,#075985)] disabled:opacity-50 cursor-pointer shadow-xs"
             >
-              <Send className="w-3.5 h-3.5 text-[#f7e043]" />
+              <Send className="h-3.5 w-3.5" />
               <span>{isSubmitting ? 'Mengirim...' : 'Kirim Masukan'}</span>
             </button>
           </div>
