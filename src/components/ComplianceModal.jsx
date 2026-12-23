@@ -6,7 +6,6 @@ import {
   Lock,
   FileText,
   Mail,
-  Phone,
   MapPin,
   CheckCircle2,
 } from 'lucide-react';
@@ -145,7 +144,7 @@ export default function ComplianceModal({
                     3. Prosedur Permintaan &amp; Waktu Proses
                   </h3>
                   <p className="font-body text-xs text-[#4A5259]">
-                    Kirimkan email ke <strong className="text-[#171D22]">support@silsilahkeluarga.id</strong> atau pesan WhatsApp ke <strong className="text-[#171D22]">0813 2821 9697</strong> dengan menyertakan email akun terdaftar dan nomor referensi transaksi Duitku. Dana diselesaikan maksimal 3–7 hari kerja ke rekening asal.
+                    Kirimkan email ke <strong className="text-[#171D22]">support@silsilahkeluarga.id</strong> dengan menyertakan email akun terdaftar dan nomor referensi transaksi Duitku. Dana diselesaikan maksimal 3–7 hari kerja ke rekening asal.
                   </p>
                 </div>
               </div>
@@ -209,15 +208,11 @@ export default function ComplianceModal({
             <div className="space-y-1.5">
               <p className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B95629]" />
-                <span>Apt. Sentra Timur Residence O19 12B, Jl. Sentra Primer Timur, Cakung, Jakarta Timur 13950</span>
+                <span>Apt. Sentra Timur Residence O19, Jl. Sentra Primer Timur, Cakung, Jakarta Timur 13950</span>
               </p>
               <p className="flex items-center gap-2">
                 <Mail className="h-3.5 w-3.5 shrink-0 text-[#B95629]" />
                 <span>support@silsilahkeluarga.id</span>
-              </p>
-              <p className="flex items-center gap-2">
-                <Phone className="h-3.5 w-3.5 shrink-0 text-[#B95629]" />
-                <span>WhatsApp Layanan Pelanggan: 0813 2821 9697</span>
               </p>
             </div>
           </div>

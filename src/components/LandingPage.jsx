@@ -12,7 +12,6 @@ import {
   Lock,
   Mail,
   MapPin,
-  Phone,
   ShieldCheck,
   UserCheck,
   Users,
@@ -802,24 +801,13 @@ export default function LandingPage({ onOpenAuth, onOpenAboutFaq }) {
             <div className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C85A2E]" />
               <span>
-                Apt. Sentra Timur Residence O19 12B, Jl. Sentra Primer Timur, Cakung, Jakarta Timur 13950
+                Apt. Sentra Timur Residence O19, Jl. Sentra Primer Timur, Cakung, Jakarta Timur 13950
               </span>
             </div>
             <div className="flex items-center gap-2">
               <Mail className="h-3.5 w-3.5 shrink-0 text-[#C85A2E]" />
               <a href="mailto:support@silsilahkeluarga.id" className="hover:text-[#FCFBF7] underline-offset-2 hover:underline">
                 support@silsilahkeluarga.id
-              </a>
-            </div>
-            <div className="flex items-center gap-2">
-              <Phone className="h-3.5 w-3.5 shrink-0 text-[#C85A2E]" />
-              <a
-                href="https://wa.me/6281328219697"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-[#FCFBF7] underline-offset-2 hover:underline"
-              >
-                WhatsApp CS: 0813 2821 9697
               </a>
             </div>
           </div>
